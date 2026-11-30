@@ -275,7 +275,7 @@ async function load() {
     </div>
     ${me && (me.plus_left || me.guests.length) ? `<div class="plus ${rise()}">
       ${me.guests.map(g => `<div class="v">+1 · ${esc(g)} <small>on the list</small></div>`).join('')}
-      ${me.plus_left && !me.needs_info ? `<h2>Bringing someone?</h2><div class="fields"><input id="pname" placeholder="Their name">
+      ${me.plus_left && (!me.needs_info || me.status) ? `<h2>Bringing someone?</h2><div class="fields"><input id="pname" placeholder="Their name">
         <input id="pphone" placeholder="Their phone number" type="tel"></div>
         <button class="pbtn" onclick="addPlus()">Add my +1</button>` : me.plus_left ? `<div class="v">You can bring a +1. Add them here after you RSVP.</div>` : ''}
       <div id="pmsg" class="msg"></div></div>` : ''}
