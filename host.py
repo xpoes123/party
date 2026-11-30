@@ -35,6 +35,16 @@ SEED = [
     ("Razz", "7-card stud for low. A-2-3-4-5 is the nuts; straights and flushes don't count.", 0),
     ("7-card stud", "3 down/up to start, then 4 more up cards and a final down card, betting each street. Best 5 of 7.", 0),
     ("Stud 8", "7-card stud hi-lo, 8-or-better low splits the pot.", 0),
+    ("NLH", "No Limit Hold'em, the baseline. 2 cards each, best 5 from your 2 + the 5 on the board.", 0),
+    ("PLO6", "PLO with 6 hole cards. Still exactly 2 from your hand + 3 from the board. Everyone has a draw.", 0),
+    ("A-5 triple draw", "5 cards, three draws. Lowest hand wins; straights and flushes don't count, aces are low. A-2-3-4-5 is the nuts.", 0),
+    ("Badacey", "Triple draw with 5 cards. Half the pot to the best badugi (4 of your cards), half to the best A-5 low (all 5).", 0),
+    ("Badeucy", "Like Badacey, but the low half is 2-7: aces high, straights and flushes count against you.", 0),
+    ("5-card stud", "One card down, one up, bet. Three more up cards with a bet after each. Best 5-card hand.", 0),
+    ("Lazy Pineapple", "Hold'em with 3 hole cards, kept until the river. Use at most 2 of them in your hand.", 0),
+    ("Anaconda", "7 cards each. Pass 3 to the left, then 2, then 1. Make your best 5, then roll cards up one at a time with a bet after each.", 0),
+    ("Baseball", "7-card stud: 3s and 9s are wild. A 4 dealt face up gets you an extra card.", 0),
+    ("Follow the Queen", "7-card stud: queens are wild, and so is whatever up card comes right after the last queen shown.", 0),
 ]
 
 
