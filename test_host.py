@@ -28,6 +28,11 @@ def test():
     c.post(f"/admin/games/{gid}", headers=AK, json={"liked": 1, "played": 1})
     x = next(x for x in c.get("/admin/games", headers=AK).json() if x["id"] == gid)
     assert x["liked"] == 1 and x["played"] == 1 and x["on_wheel"] == 1
+    c.post(f"/admin/games/{gid}", headers=AK, json={"max_players": 7})
+    assert next(x for x in c.get("/admin/games", headers=AK).json() if x["id"] == gid)["max_players"] == 7
+    c.post(f"/admin/games/{gid}", headers=AK, json={"max_players": None})
+    assert next(x for x in c.get("/admin/games", headers=AK).json() if x["id"] == gid)["max_players"] is None
+    assert next(x for x in g if x["name"] == "PLO5")["max_players"] == 8
 
     c.post("/admin/ledger/poker", headers=AK, json={"names": ["A", "B", "A"], "buyin": 50})
     rows = c.get("/admin/ledger/poker", headers=AK).json()["rows"]

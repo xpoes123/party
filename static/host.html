@@ -34,9 +34,11 @@
       <div class="ui-label">Dealer's choice</div>
       <div class="ui-h1" id="pick">Spin it</div>
       <p class="ui-muted" id="pick-rules"></p>
-      <button class="ui-btn ui-btn--primary" onclick="spin()">Spin</button>
+      <div class="ui-flex" style="justify-content:center"><label class="ui-muted">Players at the table
+        <input class="ui-input" id="seats" type="number" inputmode="numeric" min="2" max="14" style="width:5em" onchange="seats()"></label>
+        <button class="ui-btn ui-btn--primary" onclick="spin()">Spin</button></div>
     </div>
-    <div class="ui-label">Games (checked = on the wheel, ♥ = shows up twice as often)</div>
+    <div class="ui-label">Games (checked = on the wheel, ♥ = shows up twice as often, max = most players before the deck runs out)</div>
     <div id="games"></div>
     <div class="ui-card ui-stack">
       <div class="ui-label">Add a game</div>
@@ -89,11 +91,16 @@ function tab(t) {
 
 // ---- wheel ----
 let G = [], last = null;
+const fits = g => !g.max_players || g.max_players >= (+$('seats').value || 0);
+function seats() { try { localStorage.setItem('hostSeats', $('seats').value); } catch {} games(); }
+try { $('seats').value = localStorage.getItem('hostSeats') || 8; } catch { $('seats').value = 8; }
 async function games() {
   G = await api('/admin/games');
   $('games').innerHTML = G.map(g => `<div class="game">
     <input type="checkbox" ${g.on_wheel ? 'checked' : ''} onchange="setGame(${g.id}, {on_wheel: this.checked})">
-    <div><b>${esc(g.name)}</b> <span class="ui-muted">${g.played ? `played ${g.played}×` : ''}</span>
+    <div style="${fits(g) ? '' : 'opacity:.45'}"><b>${esc(g.name)}</b> <span class="ui-muted">${g.played ? `played ${g.played}×` : ''}</span>
+      <label class="ui-muted">· max <input class="ui-input" type="number" min="2" style="width:4em;padding:2px 4px" value="${g.max_players ?? ''}" placeholder="any"
+        onchange="setGame(${g.id}, {max_players: this.value || null})"></label>
       <textarea class="ui-input" rows="2" placeholder="Add your house rules" onchange="setGame(${g.id}, {rules: this.value})">${esc(g.rules)}</textarea></div>
     <div class="ui-flex"><button class="ui-btn ui-btn--ghost ui-btn--sm" onclick="setGame(${g.id}, {liked: ${g.liked ? 0 : 1}})">${g.liked ? '♥' : '♡'}</button>
       <button class="ui-btn ui-btn--ghost ui-btn--sm" onclick="confirm('Delete ${esc(g.name)}?') && setGame(${g.id}, {delete: 1})">✕</button></div></div>`).join('');
@@ -104,8 +111,8 @@ async function addGame() {
   $('g-name').value = $('g-rules').value = ''; games();
 }
 function spin() {
-  const pool = G.filter(g => g.on_wheel && g.id !== last).flatMap(g => g.liked ? [g, g] : [g]);
-  if (!pool.length) return $('pick').textContent = 'Nothing on the wheel';
+  const pool = G.filter(g => g.on_wheel && fits(g) && g.id !== last).flatMap(g => g.liked ? [g, g] : [g]);
+  if (!pool.length) return $('pick').textContent = 'No game fits that many players';
   let n = 0; const roll = setInterval(() => {  // short flicker so it feels like a spin
     const g = pool[Math.floor(Math.random() * pool.length)];
     $('pick').textContent = g.name; $('pick-rules').textContent = '';
