@@ -122,6 +122,24 @@ def init():
                 tags TEXT NOT NULL DEFAULT '',
                 hidden INTEGER NOT NULL DEFAULT 0
             );
+            CREATE TABLE IF NOT EXISTS games (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                name TEXT NOT NULL UNIQUE,
+                rules TEXT NOT NULL DEFAULT '',
+                on_wheel INTEGER NOT NULL DEFAULT 0,
+                liked INTEGER NOT NULL DEFAULT 0,
+                played INTEGER NOT NULL DEFAULT 0
+            );
+            CREATE TABLE IF NOT EXISTS ledger (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                night TEXT NOT NULL,
+                name TEXT NOT NULL,
+                venmo TEXT NOT NULL DEFAULT '',
+                buyin REAL NOT NULL DEFAULT 0,
+                cashout REAL,
+                early INTEGER NOT NULL DEFAULT 0,
+                UNIQUE (night, name)
+            );
             """
         )
         # migrate older DBs that predate the weight column
@@ -812,4 +830,7 @@ def scene(name: str):
 from rsvp import router as rsvp_router  # noqa: E402  (needs db/require_admin above)
 
 app.include_router(rsvp_router)
+from host import router as host_router  # noqa: E402
+
+app.include_router(host_router)
 app.mount("/static", StaticFiles(directory=STATIC), name="static")

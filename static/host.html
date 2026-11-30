@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="en" data-theme="davidj">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Host</title>
+<link rel="stylesheet" href="https://share.djiang.xyz/ui/ui.css">
+<style>
+  main { max-width: 720px; margin: 0 auto; padding: var(--space-4); }
+  input.ui-input, textarea.ui-input { width: 100%; box-sizing: border-box; }
+  .spin { text-align: center; padding: var(--space-6) var(--space-4); }
+  .spin .ui-h1 { font-size: var(--text-3xl, 2.2rem); }
+  .game { display: grid; grid-template-columns: auto 1fr auto; gap: var(--space-2); align-items: start;
+          padding: var(--space-2) 0; border-bottom: 1px solid var(--line); }
+  .game textarea { font-size: var(--text-sm); }
+  .game .ui-muted { font-size: var(--text-sm); }
+  .row { padding: var(--space-3) 0; border-bottom: 1px solid var(--line); }
+  .chips { display: grid; grid-template-columns: repeat(5, 1fr); gap: var(--space-1); }
+  .chips input { text-align: center; }
+  .num { width: 7em !important; }
+</style>
+</head>
+<body class="ui-page">
+<main class="ui-stack">
+  <h1 class="ui-h1">Poker night</h1>
+  <div class="ui-tabs" role="tablist">
+    <div class="ui-tab" role="tab" data-t="wheel" onclick="tab('wheel')">Wheel</div>
+    <div class="ui-tab" role="tab" data-t="ledger" onclick="tab('ledger')">Ledger</div>
+    <div class="ui-tab" role="tab" data-t="chips" onclick="tab('chips')">Chips</div>
+  </div>
+
+  <section id="wheel" class="ui-stack">
+    <div class="ui-card spin">
+      <div class="ui-label">Dealer's choice</div>
+      <div class="ui-h1" id="pick">Spin it</div>
+      <p class="ui-muted" id="pick-rules"></p>
+      <button class="ui-btn ui-btn--primary" onclick="spin()">Spin</button>
+    </div>
+    <div class="ui-label">Games (checked = on the wheel, ♥ = shows up twice as often)</div>
+    <div id="games"></div>
+    <div class="ui-card ui-stack">
+      <div class="ui-label">Add a game</div>
+      <input class="ui-input" id="g-name" placeholder="Name">
+      <textarea class="ui-input" id="g-rules" rows="2" placeholder="Rules in a sentence or two"></textarea>
+      <button class="ui-btn" onclick="addGame()">Add</button>
+    </div>
+  </section>
+
+  <section id="ledger" class="ui-stack" hidden>
+    <div class="ui-flex"><input class="ui-input" id="night" style="width:10em" value="poker" onchange="ledger()">
+      <span class="ui-spacer"></span><button class="ui-btn ui-btn--sm" onclick="addGoing()">Add everyone going</button></div>
+    <div class="ui-flex"><input class="ui-input" id="p-name" placeholder="Add a player"><button class="ui-btn" onclick="addPlayer()">Add</button></div>
+    <div class="ui-flex" id="totals"></div>
+    <div id="rows"></div>
+    <div class="ui-card ui-stack"><div class="ui-label">Settle up (players who left early already settled with David)</div><div id="settle"></div></div>
+  </section>
+
+  <section id="chips" class="ui-stack" hidden>
+    <div class="ui-card ui-stack" id="chip-math"></div>
+  </section>
+</main>
+<script>
+const KEY = new URLSearchParams(location.search).get('key') || localStorage.getItem('partyKey') || prompt('Admin key');
+localStorage.setItem('partyKey', KEY);
+const H = { 'X-Admin-Key': KEY, 'Content-Type': 'application/json' };
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const api = (p, o = {}) => fetch(p, { headers: H, ...o }).then(async r => r.ok ? r.json() : Promise.reject((await r.json()).detail));
+const post = (p, b) => api(p, { method: 'POST', body: JSON.stringify(b) });
+const usd = n => '$' + (+n).toFixed(2).replace(/\.00$/, '');
+
+// ponytail: the Slowplay 300 set, assuming 50/150/50/25/25 per color. Recount and edit `n` if it's off.
+// A chip is worth half its face value, so the 1 chip is one blind at $0.50/$0.50.
+const BUYIN = 50;
+const SET = [
+  { face: 1, color: 'white', usd: 0.5, n: 50, stack: 5 },
+  { face: 5, color: 'yellow', usd: 2.5, n: 150, stack: 9 },
+  { face: 25, color: 'pink', usd: 12.5, n: 50, stack: 2 },
+  { face: 100, color: 'blue', usd: 50, n: 25, stack: 0 },
+  { face: 500, color: 'purple', usd: 250, n: 25, stack: 0 },
+];
+
+function tab(t) {
+  document.querySelectorAll('.ui-tab').forEach(e => e.setAttribute('aria-selected', e.dataset.t === t));
+  ['wheel', 'ledger', 'chips'].forEach(s => $(s).hidden = s !== t);
+  localStorage.setItem('hostTab', t);
+  ({ wheel: games, ledger, chips })[t]();
+}
+
+// ---- wheel ----
+let G = [], last = null;
+async function games() {
+  G = await api('/admin/games');
+  $('games').innerHTML = G.map(g => `<div class="game">
+    <input type="checkbox" ${g.on_wheel ? 'checked' : ''} onchange="setGame(${g.id}, {on_wheel: this.checked})">
+    <div><b>${esc(g.name)}</b> <span class="ui-muted">${g.played ? `played ${g.played}×` : ''}</span>
+      <textarea class="ui-input" rows="2" placeholder="Add your house rules" onchange="setGame(${g.id}, {rules: this.value})">${esc(g.rules)}</textarea></div>
+    <div class="ui-flex"><button class="ui-btn ui-btn--ghost ui-btn--sm" onclick="setGame(${g.id}, {liked: ${g.liked ? 0 : 1}})">${g.liked ? '♥' : '♡'}</button>
+      <button class="ui-btn ui-btn--ghost ui-btn--sm" onclick="confirm('Delete ${esc(g.name)}?') && setGame(${g.id}, {delete: 1})">✕</button></div></div>`).join('');
+}
+async function setGame(id, b) { await post(`/admin/games/${id}`, b); games(); }
+async function addGame() {
+  await post('/admin/games', { name: $('g-name').value, rules: $('g-rules').value });
+  $('g-name').value = $('g-rules').value = ''; games();
+}
+function spin() {
+  const pool = G.filter(g => g.on_wheel && g.id !== last).flatMap(g => g.liked ? [g, g] : [g]);
+  if (!pool.length) return $('pick').textContent = 'Nothing on the wheel';
+  let n = 0; const roll = setInterval(() => {  // short flicker so it feels like a spin
+    const g = pool[Math.floor(Math.random() * pool.length)];
+    $('pick').textContent = g.name; $('pick-rules').textContent = '';
+    if (++n < 14) return;
+    clearInterval(roll); last = g.id;
+    $('pick-rules').textContent = g.rules || 'House rules';
+    post(`/admin/games/${g.id}`, { played: 1 });
+  }, 70);
+}
+
+// ---- ledger ----
+let L = { rows: [] };
+async function ledger() {
+  L = await api(`/admin/ledger/${encodeURIComponent($('night').value)}`);
+  const inn = L.rows.reduce((s, r) => s + r.buyin, 0), out = L.rows.reduce((s, r) => s + (r.cashout ?? 0), 0);
+  const open = L.rows.filter(r => r.cashout === null);
+  $('totals').innerHTML = [['Bought in', usd(inn)], ['Cashed out', usd(out)],
+    [open.length ? `On the table (${open.length} playing)` : 'Off by', usd(inn - out)]]
+    .map(([l, v]) => `<div class="ui-stat" style="flex:1"><div class="ui-stat__label">${l}</div><div class="ui-stat__value">${v}</div></div>`).join('');
+  $('rows').innerHTML = L.rows.map(r => {
+    const net = r.cashout === null ? '' : r.cashout - r.buyin;
+    return `<div class="row ui-stack">
+      <div class="ui-flex"><b>${esc(r.name)}</b><span class="ui-muted">in ${usd(r.buyin)}</span>
+        ${net === '' ? '' : `<span class="ui-pill ${net >= 0 ? 'ui-pill--ok' : 'ui-pill--bad'}">${net >= 0 ? '+' : '−'}${usd(Math.abs(net))}</span>`}
+        <span class="ui-spacer"></span>
+        <button class="ui-btn ui-btn--sm" onclick="edit(${r.id}, {add: ${BUYIN}})">+${usd(BUYIN)}</button>
+        <button class="ui-btn ui-btn--ghost ui-btn--sm" onclick="edit(${r.id}, {add: -${BUYIN}})">−</button></div>
+      <div class="ui-flex"><input class="ui-input num" type="number" inputmode="decimal" placeholder="cash-out $" value="${r.cashout ?? ''}"
+          onchange="edit(${r.id}, {cashout: this.value === '' ? null : +this.value})">
+        <label class="ui-muted"><input type="checkbox" ${r.early ? 'checked' : ''} onchange="edit(${r.id}, {early: this.checked})"> left early, settled with David</label>
+        <span class="ui-spacer"></span>
+        <button class="ui-btn ui-btn--ghost ui-btn--sm" onclick="confirm('Remove ${esc(r.name)}?') && edit(${r.id}, {delete: 1})">✕</button></div>
+      <details><summary class="ui-muted">Count chips</summary><div class="chips">${SET.map(c =>
+        `<input class="ui-input" type="number" inputmode="numeric" min="0" placeholder="${c.face}" title="${c.color}" oninput="count(this, ${r.id})">`).join('')}</div></details>
+      <input class="ui-input" placeholder="venmo / zelle" value="${esc(r.venmo)}" onchange="edit(${r.id}, {venmo: this.value})">
+    </div>`;
+  }).join('') || '<p class="ui-muted">No one yet. "Add everyone going" pulls the RSVP list.</p>';
+  const venmo = Object.fromEntries(L.rows.map(r => [r.name, r.venmo]));
+  $('settle').innerHTML = L.settle.map(([a, b, amt]) => `<div><b>${esc(a)}</b> pays <b>${esc(b)}</b> ${usd(amt)}
+    ${venmo[b] ? `<span class="ui-muted">(${esc(venmo[b])})</span>` : ''}</div>`).join('')
+    || '<p class="ui-muted">Fill in cash-outs to see who pays whom.</p>';
+}
+async function edit(id, b) { await post(`/admin/ledger/row/${id}`, b); ledger(); }
+async function addPlayer() { await post(`/admin/ledger/${$('night').value}`, { names: [$('p-name').value], buyin: BUYIN }); $('p-name').value = ''; ledger(); }
+async function addGoing() { await post(`/admin/ledger/${$('night').value}`, { names: L.going, buyin: BUYIN }); ledger(); }
+function count(el, id) {
+  const ins = [...el.parentNode.querySelectorAll('input')];
+  const total = ins.reduce((s, x, i) => s + (+x.value || 0) * SET[i].usd, 0);
+  const cash = el.closest('.row').querySelector('.num');
+  cash.value = total; clearTimeout(count.t); count.t = setTimeout(() => cash.onchange(), 800);
+}
+
+// ---- chips ----
+function chips() {
+  const per = SET.reduce((s, c) => s + c.stack * c.usd, 0);
+  const fits = Math.min(...SET.filter(c => c.stack).map(c => Math.floor(c.n / c.stack)));
+  const bank = SET.reduce((s, c) => s + c.n * c.usd, 0);
+  $('chip-math').innerHTML = `<div class="ui-label">Each chip = half its face value · blinds $0.50/$0.50 = one "1" chip</div>
+    <table class="ui-table"><thead><tr><th>Chip</th><th>Worth</th><th>In the set</th><th>Per $${BUYIN} stack</th></tr></thead><tbody>
+    ${SET.map(c => `<tr><td>${c.face} <span class="ui-muted">${c.color}</span></td><td>${usd(c.usd)}</td><td>${c.n}</td><td>${c.stack || '–'}</td></tr>`).join('')}
+    </tbody></table>
+    <p>Starting stack = ${usd(per)}${per !== BUYIN ? ' <span class="ui-pill ui-pill--warn">not the buy-in, fix the stack</span>' : ''}.
+    The set holds ${fits} starting stacks (whites run out first), ${usd(bank)} of chips in total.</p>
+    <p class="ui-muted">Rebuys: hand out a blue ($50) and let them change it at the table. Big pots in deep PLO pay out in pink/blue; purple ($250) is spare.</p>`;
+}
+
+tab(localStorage.getItem('hostTab') || 'wheel');
+</script>
+</body>
+</html>
