@@ -9,49 +9,49 @@ import app as party
 
 router = APIRouter()
 
-# (name, rules, starts on the wheel). Blank rules = house rules David fills in.
+# (name, rules, starts on the wheel, max players before a 52-card deck runs out). Blank rules = house rules.
 SEED = [
-    ("NLH bomb pot", "Everyone antes (e.g. 5 BB), no preflop betting. Deal the flop and play No Limit Hold'em from there.", 1),
-    ("PLO bomb pot", "Everyone antes, no preflop betting. 4 cards each, Pot Limit Omaha from the flop: use exactly 2 from your hand + 3 from the board.", 1),
-    ("Double board", "Two boards are dealt at once. Half the pot goes to the best hand on each board. Works with NLH or PLO, great as a bomb pot.", 1),
-    ("Crazy Pineapple", "Hold'em with 3 hole cards. Bet preflop, deal the flop, then everyone discards 1 card. Play the rest as Hold'em.", 1),
-    ("Tic Tac Tomaha", "4 cards each. 9 board cards in a 3x3 grid, revealed in steps. Use exactly 2 hole cards + any row, column or diagonal of 3.", 1),
-    ("5-card draw", "5 cards each, bet, then draw up to 3 (4 with an ace), bet again. Best 5-card hand wins.", 1),
-    ("Cucurucho", "", 1),
-    ("Stock market poker", "", 1),
-    ("Red River", "Hold'em, but if the river is red, deal another card and bet again. Keep going until a black card comes.", 1),
-    ("PLO", "4 cards each, Pot Limit. Use exactly 2 hole cards + 3 board cards.", 0),
-    ("PLO5", "PLO with 5 hole cards. Still exactly 2 from your hand + 3 from the board.", 0),
-    ("Big O", "5-card Omaha hi-lo: best high and best qualifying low (8 or better) split the pot. 2 from hand + 3 from board for each.", 0),
-    ("Omaha 8", "4-card Omaha hi-lo, 8-or-better low splits the pot.", 0),
-    ("Courchevel", "5-card PLO, but the first flop card is dealt face up before preflop betting.", 0),
-    ("Irish", "4 cards each, bet preflop and on the flop like Omaha, then discard 2. Play the turn and river as Hold'em.", 0),
-    ("Pineapple", "Hold'em with 3 hole cards; discard 1 before the flop.", 0),
-    ("Short deck", "Hold'em with 2-5 removed (36 cards). Flush beats full house; A-6-7-8-9 is a straight.", 0),
-    ("Chowaha", "Hold'em/Omaha with 3 flops, 2 turns, 1 river. Make your hand along one path: a flop, the turn next to it, and the river.", 0),
-    ("Drawmaha", "5 cards each, Omaha-style board, plus one draw after the flop. Half the pot to the best Omaha hand, half to the best 5-card hand in your fist.", 0),
-    ("2-7 triple draw", "5 cards, three draws. Lowest hand wins; aces high, straights and flushes count against you. 7-5-4-3-2 is the nuts.", 0),
-    ("Badugi", "4 cards, three draws. Best low hand with 4 different suits and ranks. A-2-3-4 rainbow is the nuts.", 0),
-    ("Razz", "7-card stud for low. A-2-3-4-5 is the nuts; straights and flushes don't count.", 0),
-    ("7-card stud", "3 down/up to start, then 4 more up cards and a final down card, betting each street. Best 5 of 7.", 0),
-    ("Stud 8", "7-card stud hi-lo, 8-or-better low splits the pot.", 0),
-    ("NLH", "No Limit Hold'em, the baseline. 2 cards each, best 5 from your 2 + the 5 on the board.", 0),
-    ("PLO6", "PLO with 6 hole cards. Still exactly 2 from your hand + 3 from the board. Everyone has a draw.", 0),
-    ("A-5 triple draw", "5 cards, three draws. Lowest hand wins; straights and flushes don't count, aces are low. A-2-3-4-5 is the nuts.", 0),
-    ("Badacey", "Triple draw with 5 cards. Half the pot to the best badugi (4 of your cards), half to the best A-5 low (all 5).", 0),
-    ("Badeucy", "Like Badacey, but the low half is 2-7: aces high, straights and flushes count against you.", 0),
-    ("5-card stud", "One card down, one up, bet. Three more up cards with a bet after each. Best 5-card hand.", 0),
-    ("Lazy Pineapple", "Hold'em with 3 hole cards, kept until the river. Use at most 2 of them in your hand.", 0),
-    ("Anaconda", "7 cards each. Pass 3 to the left, then 2, then 1. Make your best 5, then roll cards up one at a time with a bet after each.", 0),
-    ("Baseball", "7-card stud: 3s and 9s are wild. A 4 dealt face up gets you an extra card.", 0),
-    ("Follow the Queen", "7-card stud: queens are wild, and so is whatever up card comes right after the last queen shown.", 0),
+    ("NLH bomb pot", "Everyone antes (e.g. 5 BB), no preflop betting. Deal the flop and play No Limit Hold'em from there.", 1, 22),
+    ("PLO bomb pot", "Everyone antes, no preflop betting. 4 cards each, Pot Limit Omaha from the flop: use exactly 2 from your hand + 3 from the board.", 1, 11),
+    ("Double board", "Two boards are dealt at once. Half the pot goes to the best hand on each board. Works with NLH or PLO, great as a bomb pot.", 1, 9),
+    ("Crazy Pineapple", "Hold'em with 3 hole cards. Bet preflop, deal the flop, then everyone discards 1 card. Play the rest as Hold'em.", 1, 14),
+    ("Tic Tac Tomaha", "4 cards each. 9 board cards in a 3x3 grid, revealed in steps. Use exactly 2 hole cards + any row, column or diagonal of 3.", 1, 10),
+    ("5-card draw", "5 cards each, bet, then draw up to 3 (4 with an ace), bet again. Best 5-card hand wins.", 1, 6),
+    ("Cucurucho", "", 1, None),
+    ("Stock market poker", "", 1, None),
+    ("Red River", "Hold'em, but if the river is red, deal another card and bet again. Keep going until a black card comes.", 1, 20),
+    ("PLO", "4 cards each, Pot Limit. Use exactly 2 hole cards + 3 board cards.", 0, 11),
+    ("PLO5", "PLO with 5 hole cards. Still exactly 2 from your hand + 3 from the board.", 0, 8),
+    ("Big O", "5-card Omaha hi-lo: best high and best qualifying low (8 or better) split the pot. 2 from hand + 3 from board for each.", 0, 8),
+    ("Omaha 8", "4-card Omaha hi-lo, 8-or-better low splits the pot.", 0, 11),
+    ("Courchevel", "5-card PLO, but the first flop card is dealt face up before preflop betting.", 0, 8),
+    ("Irish", "4 cards each, bet preflop and on the flop like Omaha, then discard 2. Play the turn and river as Hold'em.", 0, 11),
+    ("Super Crazy Pineapple", "Hold'em with 5 hole cards. Bet preflop, deal the flop, then everyone discards down to 2. Play the rest as Hold'em.", 1, 8),
+    ("Short deck", "Hold'em with 2-5 removed (36 cards). Flush beats full house; A-6-7-8-9 is a straight.", 0, 14),
+    ("Chowaha", "Hold'em/Omaha with 3 flops, 2 turns, 1 river. Make your hand along one path: a flop, the turn next to it, and the river.", 0, 18),
+    ("Drawmaha", "5 cards each, Omaha-style board, plus one draw after the flop. Half the pot to the best Omaha hand, half to the best 5-card hand in your fist.", 0, 6),
+    ("2-7 triple draw", "5 cards, three draws. Lowest hand wins; aces high, straights and flushes count against you. 7-5-4-3-2 is the nuts.", 0, 6),
+    ("Badugi", "4 cards, three draws. Best low hand with 4 different suits and ranks. A-2-3-4 rainbow is the nuts.", 0, 6),
+    ("Razz", "7-card stud for low. A-2-3-4-5 is the nuts; straights and flushes don't count.", 0, 7),
+    ("7-card stud", "3 down/up to start, then 4 more up cards and a final down card, betting each street. Best 5 of 7.", 0, 7),
+    ("Stud 8", "7-card stud hi-lo, 8-or-better low splits the pot.", 0, 7),
+    ("NLH", "No Limit Hold'em, the baseline. 2 cards each, best 5 from your 2 + the 5 on the board.", 0, 22),
+    ("PLO6", "PLO with 6 hole cards. Still exactly 2 from your hand + 3 from the board. Everyone has a draw.", 0, 7),
+    ("A-5 triple draw", "5 cards, three draws. Lowest hand wins; straights and flushes don't count, aces are low. A-2-3-4-5 is the nuts.", 0, 6),
+    ("Badacey", "Triple draw with 5 cards. Half the pot to the best badugi (4 of your cards), half to the best A-5 low (all 5).", 0, 6),
+    ("Badeucy", "Like Badacey, but the low half is 2-7: aces high, straights and flushes count against you.", 0, 6),
+    ("5-card stud", "One card down, one up, bet. Three more up cards with a bet after each. Best 5-card hand.", 0, 10),
+    ("Lazy Pineapple", "Hold'em with 3 hole cards, kept until the river. Use at most 2 of them in your hand.", 0, 14),
+    ("Anaconda", "7 cards each. Pass 3 to the left, then 2, then 1. Make your best 5, then roll cards up one at a time with a bet after each.", 0, 7),
+    ("Baseball", "7-card stud: 3s and 9s are wild. A 4 dealt face up gets you an extra card.", 0, 6),
+    ("Follow the Queen", "7-card stud: queens are wild, and so is whatever up card comes right after the last queen shown.", 0, 7),
 ]
 
 
 def seed():
     with closing(party.db()) as conn, conn:
         if not conn.execute("SELECT 1 FROM games").fetchone():
-            conn.executemany("INSERT INTO games (name, rules, on_wheel) VALUES (?, ?, ?)", SEED)
+            conn.executemany("INSERT INTO games (name, rules, on_wheel, max_players) VALUES (?, ?, ?, ?)", SEED)
 
 
 def settle(rows: list[dict], host: str = "David") -> list[tuple[str, str, float]]:
@@ -108,7 +108,7 @@ async def add_game(request: Request):
 
 @router.post("/admin/games/{gid}")
 async def edit_game(gid: int, request: Request):
-    """Any of: on_wheel, liked (0/1), played (+1 when the wheel lands on it), rules, delete."""
+    """Any of: on_wheel, liked (0/1), played (+1 when the wheel lands on it), rules, max_players (null = no limit), delete."""
     party.require_admin(request)
     b = await request.json()
     with closing(party.db()) as conn, conn:
@@ -117,6 +117,8 @@ async def edit_game(gid: int, request: Request):
         for col in ("on_wheel", "liked"):
             if col in b:
                 conn.execute(f"UPDATE games SET {col}=? WHERE id=?", (int(bool(b[col])), gid))
+        if "max_players" in b:
+            conn.execute("UPDATE games SET max_players=? WHERE id=?", (int(b["max_players"]) if b["max_players"] else None, gid))
         if "rules" in b:
             conn.execute("UPDATE games SET rules=? WHERE id=?", (str(b["rules"])[:600], gid))
         if b.get("played"):
