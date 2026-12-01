@@ -9,49 +9,51 @@ import app as party
 
 router = APIRouter()
 
-# (name, rules, starts on the wheel, max players before a 52-card deck runs out). Blank rules = house rules.
+# (name, rules, starts on the wheel, max players before a 52-card deck runs out, needs an even count).
 SEED = [
-    ("NLH bomb pot", "Everyone antes (e.g. 5 BB), no preflop betting. Deal the flop and play No Limit Hold'em from there.", 1, 22),
-    ("PLO bomb pot", "Everyone antes, no preflop betting. 4 cards each, Pot Limit Omaha from the flop: use exactly 2 from your hand + 3 from the board.", 1, 11),
-    ("Double board", "Two boards are dealt at once. Half the pot goes to the best hand on each board. Works with NLH or PLO, great as a bomb pot.", 1, 9),
-    ("Crazy Pineapple", "Hold'em with 3 hole cards. Bet preflop, deal the flop, then everyone discards 1 card. Play the rest as Hold'em.", 1, 14),
-    ("Tic Tac Tomaha", "4 cards each. 9 board cards in a 3x3 grid, revealed in steps. Use exactly 2 hole cards + any row, column or diagonal of 3.", 1, 10),
-    ("5-card draw", "5 cards each, bet, then draw up to 3 (4 with an ace), bet again. Best 5-card hand wins.", 1, 6),
-    ("Cucurucho", "", 1, None),
-    ("Ticker Hold'em", "Everyone antes 1 yellow. Deal one 2-card hand per player on the table, one card face up. Everyone bids in a fist (all bids go in the pot); highest bid picks a hand first, then the next highest, and so on. Bet. Flop: deal 4, all-pay bid, high bid throws one out. Bet. Turn and river: deal 2, all-pay bid, high bid picks which stays. Bet. Ties: closest left of the button.", 1, 20),
-    ("Red River", "Hold'em, but if the river is red, deal another card and bet again. Keep going until a black card comes.", 1, 20),
-    ("PLO", "4 cards each, Pot Limit. Use exactly 2 hole cards + 3 board cards.", 0, 11),
-    ("PLO5", "PLO with 5 hole cards. Still exactly 2 from your hand + 3 from the board.", 0, 8),
-    ("Big O", "5-card Omaha hi-lo: best high and best qualifying low (8 or better) split the pot. 2 from hand + 3 from board for each.", 0, 8),
-    ("Omaha 8", "4-card Omaha hi-lo, 8-or-better low splits the pot.", 0, 11),
-    ("Courchevel", "5-card PLO, but the first flop card is dealt face up before preflop betting.", 0, 8),
-    ("Irish", "4 cards each, bet preflop and on the flop like Omaha, then discard 2. Play the turn and river as Hold'em.", 0, 11),
-    ("Super Crazy Pineapple", "Hold'em with 5 hole cards. Bet preflop, deal the flop, then everyone discards down to 2. Play the rest as Hold'em.", 1, 8),
-    ("Short deck", "Hold'em with 2-5 removed (36 cards). Flush beats full house; A-6-7-8-9 is a straight.", 0, 14),
-    ("Chowaha", "Hold'em/Omaha with 3 flops, 2 turns, 1 river. Make your hand along one path: a flop, the turn next to it, and the river.", 0, 18),
-    ("Drawmaha", "5 cards each, Omaha-style board, plus one draw after the flop. Half the pot to the best Omaha hand, half to the best 5-card hand in your fist.", 0, 6),
-    ("2-7 triple draw", "5 cards, three draws. Lowest hand wins; aces high, straights and flushes count against you. 7-5-4-3-2 is the nuts.", 0, 6),
-    ("Badugi", "4 cards, three draws. Best low hand with 4 different suits and ranks. A-2-3-4 rainbow is the nuts.", 0, 6),
-    ("Razz", "7-card stud for low. A-2-3-4-5 is the nuts; straights and flushes don't count.", 0, 7),
-    ("7-card stud", "3 down/up to start, then 4 more up cards and a final down card, betting each street. Best 5 of 7.", 0, 7),
-    ("Stud 8", "7-card stud hi-lo, 8-or-better low splits the pot.", 0, 7),
-    ("NLH", "No Limit Hold'em, the baseline. 2 cards each, best 5 from your 2 + the 5 on the board.", 0, 22),
-    ("PLO6", "PLO with 6 hole cards. Still exactly 2 from your hand + 3 from the board. Everyone has a draw.", 0, 7),
-    ("A-5 triple draw", "5 cards, three draws. Lowest hand wins; straights and flushes don't count, aces are low. A-2-3-4-5 is the nuts.", 0, 6),
-    ("Badacey", "Triple draw with 5 cards. Half the pot to the best badugi (4 of your cards), half to the best A-5 low (all 5).", 0, 6),
-    ("Badeucy", "Like Badacey, but the low half is 2-7: aces high, straights and flushes count against you.", 0, 6),
-    ("5-card stud", "One card down, one up, bet. Three more up cards with a bet after each. Best 5-card hand.", 0, 10),
-    ("Lazy Pineapple", "Hold'em with 3 hole cards, kept until the river. Use at most 2 of them in your hand.", 0, 14),
-    ("Anaconda", "7 cards each. Pass 3 to the left, then 2, then 1. Make your best 5, then roll cards up one at a time with a bet after each.", 0, 7),
-    ("Baseball", "7-card stud: 3s and 9s are wild. A 4 dealt face up gets you an extra card.", 0, 6),
-    ("Follow the Queen", "7-card stud: queens are wild, and so is whatever up card comes right after the last queen shown.", 0, 7),
+    ('NLH bomb pot', "Everyone antes (e.g. 5 BB), no preflop betting. Deal the flop and play No Limit Hold'em from there.", 1, 22, 0),
+    ('PLO bomb pot', '1. Everyone antes 1 yellow ($2.50). Deal 4 cards each.\n2. No preflop betting: deal the flop straight away.\n3. Normal PLO from here: bet the flop, turn and river.\n4. Exactly 2 cards from your hand + 3 from the board.', 1, 11, 0),
+    ('Double board', '1. Play it as a PLO bomb pot unless the dealer says NLH: everyone antes 1 yellow, 4 cards each, no preflop betting.\n2. Deal two boards, one above the other: two flops, bet; two turns, bet; two rivers, bet. One betting round covers both boards.\n3. At showdown, half the pot goes to the best hand on the top board, half to the best hand on the bottom board.\n4. In PLO each board uses exactly 2 of your cards + 3 from that board. One hand can win both halves.', 1, 9, 0),
+    ('Crazy Pineapple', "1. Deal 5 cards each. Bet preflop.\n2. Before the flop, everyone throws away 3 cards and keeps 2.\n3. From here it's normal Hold'em: flop, turn, river, best 5 from your 2 + the board.", 1, 8, 0),
+    ('Tic Tac Tomaha', '1. Deal 4 cards each. Bet preflop (pot limit).\n2. Lay 9 cards face down in a 3x3 grid.\n3. Flip the 4 corners, bet. Flip the 4 edge cards, bet. Flip the center, bet.\n4. Your hand is exactly 2 of your cards + 3 grid cards in a straight line: any row, column or diagonal (8 lines).\n5. Best hand wins.', 1, 10, 0),
+    ('5-card draw', '1. Deal 5 cards each, face down. No board. Bet.\n2. Draw: throw away up to 3 cards (4 if you keep an ace) and get that many new ones. (A draw: throw away any number of your cards face down and the dealer gives you that many new ones.)\n3. Bet. Best 5-card hand wins.', 1, 6, 0),
+    ('Cucurucho', '', 1, None, 0),
+    ("Ticker Hold'em", "1. Everyone antes 1 yellow.\n2. Deal one 2-card hand per player face down on the table, then flip one card of each face up.\n3. Draft: everyone hides chips in a fist and reveals at once. All bids go in the pot. Highest bid picks a hand first, then the next highest, and so on. Ties: closest left of the button.\n4. Bet, like preflop.\n5. Flop: deal 4 cards. Fist bid again, all bids go in the pot. The high bid throws one card out, leaving a 3-card flop. Bet.\n6. Turn: deal 2 cards. Fist bid, all bids in. The high bid picks which one stays. Bet.\n7. River: same as the turn. Bet. Showdown like Hold'em.\nIf everyone bids 0, the dealer picks at random.", 1, 20, 0),
+    ('Red River', "1. Normal Hold'em up to the river.\n2. If the river is red (hearts or diamonds), deal another card face up and bet again.\n3. Keep doing that while the new card is red. Stop at the first black card.\n4. Best 5 cards out of your 2 + everything on the board.", 1, 20, 0),
+    ('PLO', '1. Deal 4 cards each. Pot limit.\n2. Use exactly 2 of your cards + 3 from the board.', 0, 11, 0),
+    ('PLO5', '1. Deal 5 cards each. Pot limit.\n2. Still exactly 2 of your cards + 3 from the board.', 0, 8, 0),
+    ('Big O', "1. Deal 5 cards each. Pot limit, Omaha betting.\n2. Use exactly 2 of your cards + 3 from the board, for both the high and the low (they can be different cards).\n3. The pot splits: half to the best high hand, half to the best low.\n4. Low hand: 5 different ranks, all 8 or lower. Aces count as low, straights and flushes don't hurt. Compare from the top card down: 7-5-4-2-A beats 8-3-2-A-4. A-2-3-4-5 is the best low.\n5. If nobody has a qualifying low, the high hand wins the whole pot.", 0, 8, 0),
+    ('Omaha 8', "1. PLO with 4 cards: exactly 2 from your hand + 3 from the board.\n2. The pot splits: half to the best high hand, half to the best low. You can use different cards for each.\n3. Low hand: 5 different ranks, all 8 or lower. Aces count as low, straights and flushes don't hurt. Compare from the top card down: 7-5-4-2-A beats 8-3-2-A-4. A-2-3-4-5 is the best low.\n4. If nobody has a qualifying low, the high hand wins the whole pot.", 0, 11, 0),
+    ('Courchevel', '1. Deal 5 cards each. Before any betting, deal the first flop card face up.\n2. Bet preflop (pot limit).\n3. Deal the other 2 flop cards, bet. Turn, bet. River, bet.\n4. Omaha rules: exactly 2 of your cards + 3 from the board.', 0, 8, 0),
+    ('Irish', "1. Deal 4 cards each. Bet preflop.\n2. Flop, bet.\n3. Everyone throws away 2 cards and keeps 2.\n4. Turn, bet. River, bet. It's Hold'em now: best 5 from your 2 + the board, any combination.", 0, 11, 0),
+    ('Super Crazy Pineapple', "1. Deal 5 cards each. Bet preflop.\n2. Flop, bet.\n3. Everyone throws away 3 cards and keeps 2.\n4. Turn and river: normal Hold'em.\n(Same as Crazy Pineapple, but you see the flop before you throw away.)", 1, 8, 0),
+    ('Short deck', "Hold'em with 2-5 removed (36 cards). Flush beats full house; A-6-7-8-9 is a straight.", 0, 14, 0),
+    ('Chowaha', "1. Deal 2 cards each (Hold'em). Bet.\n2. Deal 3 flops side by side. Bet.\n3. Deal 2 turn cards: one between flops 1 and 2, one between flops 2 and 3. Bet.\n4. Deal 1 river below the middle. Bet.\n5. Your board is one path: a flop + a turn card touching it + the river. Make your best 5 from your 2 cards + the 5 cards on that path.", 0, 18, 0),
+    ('Drawmaha', '1. Deal 5 cards each. Bet preflop (pot limit).\n2. Flop, bet.\n3. Everyone gets one draw: throw away 0 to 5 cards and get that many new ones. (A draw: throw away any number of your cards face down and the dealer gives you that many new ones.)\n4. Turn, bet. River, bet.\n5. The pot splits in half:\n   - Omaha half: exactly 2 of your 5 cards + 3 from the board.\n   - Draw half: the best 5-card hand in your hand alone, no board.\n6. One player can win both halves.', 0, 6, 0),
+    ('2-7 triple draw', '5 cards, three draws. Lowest hand wins; aces high, straights and flushes count against you. 7-5-4-3-2 is the nuts.', 0, 6, 0),
+    ('Badugi', '1. Deal 4 cards each. Bet.\n2. Three draws, with a bet after each: draw, bet, draw, bet, draw, bet. (A draw: throw away any number of your cards face down and the dealer gives you that many new ones.)\n3. Goal: a badugi, which is 4 cards with all different suits and all different ranks, as low as possible. Aces are low.\n4. Any 4-card badugi beats any 3-card hand. If two of your cards share a suit or rank, you only count the cards that work: A♠ 2♥ 3♥ 9♦ plays as the 3-card hand 9-2-A.\n5. Compare from the highest card down: 8-5-3-2 beats 9-3-2-A. A-2-3-4 in four suits is the best hand.', 0, 6, 0),
+    ('Razz', "How stud works: everyone gets 2 cards face down and 1 face up, then bet. Then 3 more cards face up, one at a time, with a bet after each. Then a last card face down and a final bet. You end with 7 cards (3 hidden, 4 showing) and play your best 5. No board.\nRazz changes: lowest hand wins.\n- Aces are low. Straights and flushes don't count. Pairs are bad.\n- A-2-3-4-5 is the best hand. Compare from the top card down: 7-5-4-3-2 beats 8-4-3-2-A.\n- On the first round the highest face-up card starts the betting; after that, the best (lowest) showing hand goes first.", 0, 7, 0),
+    ('7-card stud', '3 down/up to start, then 4 more up cards and a final down card, betting each street. Best 5 of 7.', 0, 7, 0),
+    ('Stud 8', "How stud works: everyone gets 2 cards face down and 1 face up, then bet. Then 3 more cards face up, one at a time, with a bet after each. Then a last card face down and a final bet. You end with 7 cards (3 hidden, 4 showing) and play your best 5. No board.\nStud 8 changes: the pot splits.\n- Half to the best high hand, half to the best low. You can use different cards for each.\n- Low hand: 5 different ranks, all 8 or lower. Aces count as low, straights and flushes don't hurt. Compare from the top card down: 7-5-4-2-A beats 8-3-2-A-4. A-2-3-4-5 is the best low.\n- If nobody has a qualifying low, the high hand wins the whole pot.", 0, 7, 0),
+    ('NLH', "No Limit Hold'em, the baseline. 2 cards each, best 5 from your 2 + the 5 on the board.", 0, 22, 0),
+    ('PLO6', '1. Deal 6 cards each. Pot limit.\n2. Still exactly 2 of your cards + 3 from the board. Everyone has a draw, so hands run big.', 0, 7, 0),
+    ('A-5 triple draw', "5 cards, three draws. Lowest hand wins; straights and flushes don't count, aces are low. A-2-3-4-5 is the nuts.", 0, 6, 0),
+    ('Badacey', "1. Deal 5 cards each. Bet.\n2. Three draws, with a bet after each: draw, bet, draw, bet, draw, bet. (A draw: throw away any number of your cards face down and the dealer gives you that many new ones.)\n3. At showdown the pot splits in half:\n   - Badugi half: pick 4 of your cards. A badugi is 4 cards with all different suits and all different ranks; lowest wins (aces low). See Badugi for how hands compare.\n   - Low half: all 5 cards as an A-5 low. Aces low, straights and flushes don't count, pairs are bad. A-2-3-4-5 is best.\n4. One hand can win both.", 0, 6, 0),
+    ('Badeucy', '1. Deal 5 cards each. Bet.\n2. Three draws, with a bet after each. (A draw: throw away any number of your cards face down and the dealer gives you that many new ones.)\n3. The pot splits in half:\n   - Badugi half: pick 4 cards, all different suits and ranks, lowest wins. See Badugi.\n   - Low half: all 5 cards as a 2-7 low. Straights and flushes count against you, pairs are bad. 7-5-4-3-2 (not all one suit) is best.\n4. Aces are HIGH in both halves, so an ace is the worst card here.', 0, 6, 0),
+    ('5-card stud', 'One card down, one up, bet. Three more up cards with a bet after each. Best 5-card hand.', 0, 10, 0),
+    ('Lazy Pineapple', "1. Deal 3 cards each and keep all three to the end.\n2. Normal Hold'em betting and board.\n3. At showdown, use at most 2 of your 3 cards (0, 1 or 2) with the board.", 0, 14, 0),
+    ('Anaconda', "1. Everyone antes 1 white. Deal 7 cards each, face down.\n2. Pass 3 cards to your left and pick up the 3 you're passed. Then pass 2. Then pass 1.\n3. Bet.\n4. Keep your best 5, throw away the other 2. Stack your 5 face down in the order you want to show them.\n5. Everyone flips one card at the same time, then bet. Repeat until 4 cards are showing, with a bet after each.\n6. Flip the last card. Best 5-card hand wins.", 0, 7, 0),
+    ('Baseball', "How stud works: everyone gets 2 cards face down and 1 face up, then bet. Then 3 more cards face up, one at a time, with a bet after each. Then a last card face down and a final bet. You end with 7 cards (3 hidden, 4 showing) and play your best 5. No board.\nBaseball changes:\n- 3s and 9s are wild.\n- If you're dealt a 4 face up, the dealer gives you an extra face-down card right away.\nBest 5 cards wins.", 0, 6, 0),
+    ('Follow the Queen', "How stud works: everyone gets 2 cards face down and 1 face up, then bet. Then 3 more cards face up, one at a time, with a bet after each. Then a last card face down and a final bet. You end with 7 cards (3 hidden, 4 showing) and play your best 5. No board.\nFollow the Queen changes:\n- Queens are always wild.\n- When a queen is dealt face up, the next face-up card's rank is also wild (e.g. Q then 7: all 7s are wild).\n- If another queen comes up later, the wild rank changes to the card after it. If the last face-up card dealt is a queen, only queens are wild.", 0, 7, 0),
+    ("Blind Man's Bluff", "1. Everyone antes 1 white. Deal 1 card each, face down.\n2. Without looking at it, hold your card on your forehead facing out. You can see everyone's card but your own.\n3. One round of betting, starting left of the button.\n4. Showdown: highest card wins (aces high). Ties split.\nVariant: Hold'em with one hole card on your forehead and one private.", 1, 20, 0),
+    ('Team PLO', 'Even number of players only.\n1. Draw teams: deal one card face up to each player; the two highest are a team, the next two are a team, and so on. Teams last one orbit.\n2. Normal PLO (4 cards, exactly 2 + 3).\n3. Whoever wins the pot splits it with their teammate, even if the teammate folded.\n4. No talking about your hand, no showing your teammate your cards, and no soft-playing them: bet against your teammate like anyone else.', 1, 10, 1),
 ]
 
 
 def seed():
     with closing(party.db()) as conn, conn:
         if not conn.execute("SELECT 1 FROM games").fetchone():
-            conn.executemany("INSERT INTO games (name, rules, on_wheel, max_players) VALUES (?, ?, ?, ?)", SEED)
+            conn.executemany("INSERT INTO games (name, rules, on_wheel, max_players, even) VALUES (?, ?, ?, ?, ?)", SEED)
 
 
 def settle(rows: list[dict], host: str = "David") -> list[tuple[str, str, float]]:
@@ -108,13 +110,13 @@ async def add_game(request: Request):
 
 @router.post("/admin/games/{gid}")
 async def edit_game(gid: int, request: Request):
-    """Any of: on_wheel, liked (0/1), played (+1 when the wheel lands on it), rules, max_players (null = no limit), delete."""
+    """Any of: on_wheel, liked, even (0/1), played (+1 when the wheel lands on it), rules, max_players (null = no limit), delete."""
     party.require_admin(request)
     b = await request.json()
     with closing(party.db()) as conn, conn:
         if b.get("delete"):
             conn.execute("DELETE FROM games WHERE id=?", (gid,))
-        for col in ("on_wheel", "liked"):
+        for col in ("on_wheel", "liked", "even"):
             if col in b:
                 conn.execute(f"UPDATE games SET {col}=? WHERE id=?", (int(bool(b[col])), gid))
         if "max_players" in b:

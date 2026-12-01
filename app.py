@@ -164,6 +164,8 @@ def init():
             conn.execute("ALTER TABLE invites ADD COLUMN texted INTEGER NOT NULL DEFAULT 0")
         if "max_players" not in [r["name"] for r in conn.execute("PRAGMA table_info(games)")]:  # NULL = no limit
             conn.execute("ALTER TABLE games ADD COLUMN max_players INTEGER")
+        if "even" not in [r["name"] for r in conn.execute("PRAGMA table_info(games)")]:  # team games need pairs
+            conn.execute("ALTER TABLE games ADD COLUMN even INTEGER NOT NULL DEFAULT 0")
 
 
 init()
