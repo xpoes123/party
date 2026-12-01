@@ -34,7 +34,7 @@ def test():
     assert next(x for x in c.get("/admin/games", headers=AK).json() if x["id"] == gid)["max_players"] is None
     assert next(x for x in g if x["name"] == "PLO5")["max_players"] == 8
     assert next(x for x in g if x["name"] == "Team PLO")["even"] == 1
-    assert "\n" in next(x for x in g if x["name"] == "Badugi")["rules"]
+    assert "\n" in next(x for x in g if x["name"] == "Razz")["rules"]
 
     c.post("/admin/ledger/poker", headers=AK, json={"names": ["A", "B", "A"], "buyin": 50})
     rows = c.get("/admin/ledger/poker", headers=AK).json()["rows"]
