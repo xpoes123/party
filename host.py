@@ -18,7 +18,7 @@ SEED = [
     ("Tic Tac Tomaha", "4 cards each. 9 board cards in a 3x3 grid, revealed in steps. Use exactly 2 hole cards + any row, column or diagonal of 3.", 1, 10),
     ("5-card draw", "5 cards each, bet, then draw up to 3 (4 with an ace), bet again. Best 5-card hand wins.", 1, 6),
     ("Cucurucho", "", 1, None),
-    ("Stock market poker", "", 1, None),
+    ("Ticker Hold'em", "Everyone antes 1 yellow. Deal one 2-card hand per player on the table, one card face up. Everyone bids in a fist (all bids go in the pot); highest bid picks a hand first, then the next highest, and so on. Bet. Flop: deal 4, all-pay bid, high bid throws one out. Bet. Turn and river: deal 2, all-pay bid, high bid picks which stays. Bet. Ties: closest left of the button.", 1, 20),
     ("Red River", "Hold'em, but if the river is red, deal another card and bet again. Keep going until a black card comes.", 1, 20),
     ("PLO", "4 cards each, Pot Limit. Use exactly 2 hole cards + 3 board cards.", 0, 11),
     ("PLO5", "PLO with 5 hole cards. Still exactly 2 from your hand + 3 from the board.", 0, 8),
