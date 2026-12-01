@@ -12,7 +12,8 @@
   .spin .ui-h1 { font-size: var(--text-3xl, 2.2rem); }
   .game { display: grid; grid-template-columns: auto 1fr auto; gap: var(--space-2); align-items: start;
           padding: var(--space-2) 0; border-bottom: 1px solid var(--line); }
-  .game textarea { font-size: var(--text-sm); }
+  .game textarea { font-size: var(--text-sm); field-sizing: content; min-height: 3em; }
+  #pick-rules { white-space: pre-line; text-align: left; max-width: 34em; margin: var(--space-3) auto; }
   .game .ui-muted { font-size: var(--text-sm); }
   .row { padding: var(--space-3) 0; border-bottom: 1px solid var(--line); }
   .chips { display: grid; grid-template-columns: repeat(5, 1fr); gap: var(--space-1); }
@@ -91,7 +92,7 @@ function tab(t) {
 
 // ---- wheel ----
 let G = [], last = null;
-const fits = g => !g.max_players || g.max_players >= (+$('seats').value || 0);
+const fits = g => { const n = +$('seats').value || 0; return (!g.max_players || g.max_players >= n) && !(g.even && n % 2); };
 function seats() { try { localStorage.setItem('hostSeats', $('seats').value); } catch {} games(); }
 try { $('seats').value = localStorage.getItem('hostSeats') || 8; } catch { $('seats').value = 8; }
 async function games() {
@@ -101,7 +102,8 @@ async function games() {
     <div style="${fits(g) ? '' : 'opacity:.45'}"><b>${esc(g.name)}</b> <span class="ui-muted">${g.played ? `played ${g.played}×` : ''}</span>
       <label class="ui-muted">· max <input class="ui-input" type="number" min="2" style="width:4em;padding:2px 4px" value="${g.max_players ?? ''}" placeholder="any"
         onchange="setGame(${g.id}, {max_players: this.value || null})"></label>
-      <textarea class="ui-input" rows="2" placeholder="Add your house rules" onchange="setGame(${g.id}, {rules: this.value})">${esc(g.rules)}</textarea></div>
+      <label class="ui-muted"><input type="checkbox" ${g.even ? 'checked' : ''} onchange="setGame(${g.id}, {even: this.checked})"> even # of players</label>
+      <textarea class="ui-input" rows="${Math.min(12, (g.rules.match(/\n/g) || []).length + 2)}" placeholder="Add your house rules" onchange="setGame(${g.id}, {rules: this.value})">${esc(g.rules)}</textarea></div>
     <div class="ui-flex"><button class="ui-btn ui-btn--ghost ui-btn--sm" onclick="setGame(${g.id}, {liked: ${g.liked ? 0 : 1}})">${g.liked ? '♥' : '♡'}</button>
       <button class="ui-btn ui-btn--ghost ui-btn--sm" onclick="confirm('Delete ${esc(g.name)}?') && setGame(${g.id}, {delete: 1})">✕</button></div></div>`).join('');
 }
