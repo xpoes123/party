@@ -117,7 +117,7 @@ def public(slug: str, t: str = ""):
         if row:
             guests = [r["name"] for r in conn.execute("SELECT name FROM invites WHERE via=? ORDER BY id", (row["id"],))]
             me = {"name": row["name"], "status": row["status"], "eta": row["eta"], "needs_info": row["phone"][0] in "?@",
-                  "plus_left": max(row["plus"] - len(guests), 0), "guests": guests}
+                  "plus_left": max(row["plus"] - len(guests), 0), "guests": guests, "note": row["note"]}
         if not me:  # the open link is shareable; the address is for invited people only
             ev["address"] = ""
         return {"event": ev, "me": me, "going": _going(conn, slug),
@@ -348,10 +348,14 @@ def admin_event_detail(slug: str, request: Request):
 
 @router.post("/admin/invite/{iid}")
 async def admin_invite_plus(iid: int, request: Request):
+    """Any of: plus (0-5), note (shown on this guest's page until they answer)."""
     party.require_admin(request)
-    plus = int((await request.json()).get("plus", 0))
+    b = await request.json()
     with closing(party.db()) as conn, conn:
-        conn.execute("UPDATE invites SET plus=? WHERE id=?", (min(max(plus, 0), 5), iid))
+        if "plus" in b:
+            conn.execute("UPDATE invites SET plus=? WHERE id=?", (min(max(int(b["plus"]), 0), 5), iid))
+        if "note" in b:
+            conn.execute("UPDATE invites SET note=? WHERE id=?", (str(b["note"]).strip()[:200], iid))
     return {"ok": True}
 
 

@@ -263,6 +263,7 @@ async function load() {
     </div>
     <div class="ask ${rise()}">
       <h2>${me?.status ? 'Your answer' : 'Are you in?'}</h2>
+      ${me?.note && !me.status ? `<p class="msg">${esc(me.note)}</p>` : ''}
       ${ask ? `<div class="fields"><input id="name" placeholder="Your full name" autocomplete="name" value="${esc(me?.name || '')}">
         <input id="phone" placeholder="${me ? 'Phone (optional, for a confirmation text)' : 'Phone number'}" type="tel" autocomplete="tel"></div>` : ''}
       <div class="chips ${me?.status ? 'picked' : ''}">${Object.entries(CHIPS).map(([k, [l, g]]) =>
