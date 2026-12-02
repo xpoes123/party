@@ -131,6 +131,9 @@ def test():
     me = c.get(f"/api/e/poker?t={host['token']}").json()["me"]
     assert me["plus_left"] == 0 and me["guests"] == ["Alex Q"]
     assert c.post("/api/e/poker/plusone", json={"t": host["token"], "name": "Bo", "phone": "6305550333"}).status_code == 403
+    c.post(f"/admin/invite/{host['id']}", json={"note": "We're at capacity"}, headers=AK)
+    me = c.get(f"/api/e/poker?t={host['token']}").json()["me"]
+    assert me["note"] == "We're at capacity" and me["plus_left"] == 0  # a note alone leaves +1s alone
     assert {"phone": "+16305550222", "name": "Alex Q (Geoff +1)", "tags": "plus-one", "hidden": 0, "mac": 0} in c.get("/admin/contacts", headers=AK).json()
     assert {"phone": "+16305550222", "name": "Alex Q (Geoff +1)"} in c.get("/admin/contacts/new", headers=AK).json()
     c.post("/admin/contacts/new/done", json={"phone": "+16305550222"}, headers=AK)
