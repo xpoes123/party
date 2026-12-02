@@ -73,14 +73,14 @@ const post = (p, b) => api(p, { method: 'POST', body: JSON.stringify(b) });
 const usd = n => '$' + (+n).toFixed(2).replace(/\.00$/, '');
 
 // ponytail: the Slowplay 300 set, assuming 50/150/50/25/25 per color. Recount and edit `n` if it's off.
-// A chip is worth half its face value, so the 1 chip is one blind at $0.50/$0.50.
-const BUYIN = 50;
+// $1/$1 blinds: a chip is worth its face value in dollars.
+const BUYIN = 100;
 const SET = [
-  { face: 1, color: 'white', usd: 0.5, n: 50, stack: 5 },
-  { face: 5, color: 'yellow', usd: 2.5, n: 150, stack: 9 },
-  { face: 25, color: 'pink', usd: 12.5, n: 50, stack: 2 },
-  { face: 100, color: 'blue', usd: 50, n: 25, stack: 0 },
-  { face: 500, color: 'purple', usd: 250, n: 25, stack: 0 },
+  { face: 1, color: 'white', usd: 1, n: 50, stack: 5 },
+  { face: 5, color: 'yellow', usd: 5, n: 150, stack: 9 },
+  { face: 25, color: 'pink', usd: 25, n: 50, stack: 2 },
+  { face: 100, color: 'blue', usd: 100, n: 25, stack: 0 },
+  { face: 500, color: 'purple', usd: 500, n: 25, stack: 0 },
 ];
 
 function tab(t) {
@@ -172,13 +172,13 @@ function chips() {
   const per = SET.reduce((s, c) => s + c.stack * c.usd, 0);
   const fits = Math.min(...SET.filter(c => c.stack).map(c => Math.floor(c.n / c.stack)));
   const bank = SET.reduce((s, c) => s + c.n * c.usd, 0);
-  $('chip-math').innerHTML = `<div class="ui-label">Each chip = half its face value · blinds $0.50/$0.50 = one "1" chip</div>
+  $('chip-math').innerHTML = `<div class="ui-label">Chips are face value in dollars · blinds $1/$1</div>
     <table class="ui-table"><thead><tr><th>Chip</th><th>Worth</th><th>In the set</th><th>Per $${BUYIN} stack</th></tr></thead><tbody>
     ${SET.map(c => `<tr><td>${c.face} <span class="ui-muted">${c.color}</span></td><td>${usd(c.usd)}</td><td>${c.n}</td><td>${c.stack || '–'}</td></tr>`).join('')}
     </tbody></table>
     <p>Starting stack = ${usd(per)}${per !== BUYIN ? ' <span class="ui-pill ui-pill--warn">not the buy-in, fix the stack</span>' : ''}.
     The set holds ${fits} starting stacks (whites run out first), ${usd(bank)} of chips in total.</p>
-    <p class="ui-muted">Rebuys: hand out a blue ($50) and let them change it at the table. Big pots in deep PLO pay out in pink/blue; purple ($250) is spare.</p>`;
+    <p class="ui-muted">Rebuys: hand out one blue ($100). Whites only matter for blinds; once stacks are deep, big stacks go to purple ($500, 25 of them = $12,500), so plaques are only needed past that.</p>`;
 }
 
 tab(localStorage.getItem('hostTab') || 'wheel');
