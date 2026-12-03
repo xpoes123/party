@@ -52,6 +52,7 @@
 
   <section id="ledger" class="ui-stack" hidden>
     <div class="ui-flex"><input class="ui-input" id="night" style="width:10em" value="poker" onchange="ledger()">
+      <label class="ui-muted">Buy-in $ <input class="ui-input num" id="amt" type="number" inputmode="decimal" min="0" onchange="setAmt()"></label>
       <span class="ui-spacer"></span><button class="ui-btn ui-btn--sm" onclick="addGoing()">Add everyone going</button></div>
     <div class="ui-flex"><input class="ui-input" id="p-name" placeholder="Add a player"><button class="ui-btn" onclick="addPlayer()">Add</button></div>
     <div class="ui-flex" id="totals"></div>
@@ -143,12 +144,12 @@ async function ledger() {
   $('rows').innerHTML = L.rows.map(r => {
     const net = r.cashout === null ? '' : r.cashout - r.buyin;
     return `<div class="row ui-stack">
-      <div class="ui-flex"><b>${esc(r.name)}</b><span class="ui-muted">in ${usd(r.buyin)}</span>
+      <div class="ui-flex"><b>${esc(r.name)}</b><label class="ui-muted">in $<input class="ui-input num" type="number" inputmode="decimal" min="0" value="${r.buyin}"
+          onchange="edit(${r.id}, {add: (+this.value || 0) - ${r.buyin}})"></label>
         ${net === '' ? '' : `<span class="ui-pill ${net >= 0 ? 'ui-pill--ok' : 'ui-pill--bad'}">${net >= 0 ? '+' : '−'}${usd(Math.abs(net))}</span>`}
         <span class="ui-spacer"></span>
-        <button class="ui-btn ui-btn--sm" onclick="edit(${r.id}, {add: ${BUYIN}})">+${usd(BUYIN)}</button>
-        <button class="ui-btn ui-btn--ghost ui-btn--sm" onclick="edit(${r.id}, {add: -${BUYIN}})">−</button></div>
-      <div class="ui-flex"><input class="ui-input num" type="number" inputmode="decimal" placeholder="cash-out $" value="${r.cashout ?? ''}"
+        <button class="ui-btn ui-btn--sm" onclick="edit(${r.id}, {add: amt()})">+${usd(amt())}</button></div>
+      <div class="ui-flex"><input class="ui-input num" type="number" inputmode="decimal" placeholder="cash-out $" data-cash value="${r.cashout ?? ''}"
           onchange="edit(${r.id}, {cashout: this.value === '' ? null : +this.value})">
         <label class="ui-muted"><input type="checkbox" ${r.early ? 'checked' : ''} onchange="edit(${r.id}, {early: this.checked})"> left early, settled with David</label>
         <span class="ui-spacer"></span>
@@ -163,13 +164,16 @@ async function ledger() {
     ${venmo[b] ? `<span class="ui-muted">(${esc(venmo[b])})</span>` : ''}</div>`).join('')
     || '<p class="ui-muted">Fill in cash-outs to see who pays whom.</p>';
 }
+const amt = () => +$('amt').value || BUYIN;
+function setAmt() { try { localStorage.setItem('hostAmt', $('amt').value); } catch {} ledger(); }
+try { $('amt').value = localStorage.getItem('hostAmt') || BUYIN; } catch { $('amt').value = BUYIN; }
 async function edit(id, b) { await post(`/admin/ledger/row/${id}`, b); ledger(); }
-async function addPlayer() { await post(`/admin/ledger/${$('night').value}`, { names: [$('p-name').value], buyin: BUYIN }); $('p-name').value = ''; ledger(); }
-async function addGoing() { await post(`/admin/ledger/${$('night').value}`, { names: L.going, buyin: BUYIN }); ledger(); }
+async function addPlayer() { await post(`/admin/ledger/${$('night').value}`, { names: [$('p-name').value], buyin: amt() }); $('p-name').value = ''; ledger(); }
+async function addGoing() { await post(`/admin/ledger/${$('night').value}`, { names: L.going, buyin: amt() }); ledger(); }
 function count(el, id) {
   const ins = [...el.parentNode.querySelectorAll('input')];
   const total = ins.reduce((s, x, i) => s + (+x.value || 0) * SET[i].usd, 0);
-  const cash = el.closest('.row').querySelector('.num');
+  const cash = el.closest('.row').querySelector('[data-cash]');
   cash.value = total; clearTimeout(count.t); count.t = setTimeout(() => cash.onchange(), 800);
 }
 
