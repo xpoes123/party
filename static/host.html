@@ -15,7 +15,15 @@
   .game textarea { font-size: var(--text-sm); field-sizing: content; min-height: 3em; }
   #pick-rules { white-space: pre-line; text-align: left; max-width: 34em; margin: var(--space-3) auto; }
   .game .ui-muted { font-size: var(--text-sm); }
-  .row { padding: var(--space-3) 0; border-bottom: 1px solid var(--line); }
+  .row { border-bottom: 1px solid var(--line); }
+  .lrow { display: grid; grid-template-columns: 1fr 4.4em 2.6em 4.6em 3.6em; gap: 6px; align-items: center; padding: 6px 0; }
+  .lrow input { width: 100%; padding: 6px; text-align: right; }
+  .lrow .name { all: unset; cursor: pointer; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .lrow .net { text-align: right; font-variant-numeric: tabular-nums; }
+  .lhead { font-size: var(--text-xs, .75rem); padding: 0; }
+  .lhead span:not(:first-child) { text-align: right; }
+  .extra { padding: 0 0 var(--space-3); }
+  .ok { color: var(--ok, var(--accent)); } .bad { color: var(--bad, #e06c75); }
   .chips { display: grid; grid-template-columns: repeat(5, 1fr); gap: var(--space-1); }
   .chips input { text-align: center; }
   .num { width: 7em !important; }
@@ -51,12 +59,12 @@
   </section>
 
   <section id="ledger" class="ui-stack" hidden>
-    <div class="ui-flex"><input class="ui-input" id="night" style="width:10em" value="poker" onchange="ledger()">
-      <label class="ui-muted">Buy-in $ <input class="ui-input num" id="amt" type="number" inputmode="decimal" min="0" onchange="setAmt()"></label>
-      <span class="ui-spacer"></span><button class="ui-btn ui-btn--sm" onclick="addGoing()">Add everyone going</button></div>
+    <div class="ui-flex"><label class="ui-muted">Night <input class="ui-input" id="night" style="width:7em" value="poker" onchange="ledger()"></label>
+      <label class="ui-muted">Buy-in $<input class="ui-input" id="amt" style="width:6em" type="number" inputmode="decimal" min="0" onchange="setAmt()"></label></div>
+    <button class="ui-btn ui-btn--primary" id="add-going" onclick="addGoing()" hidden></button>
     <div class="ui-flex"><input class="ui-input" id="p-name" placeholder="Add a player"><button class="ui-btn" onclick="addPlayer()">Add</button></div>
     <div class="ui-flex" id="totals"></div>
-    <div id="rows"></div>
+    <div><div class="lrow lhead ui-label"><span>Player · tap for more</span><span>In</span><span></span><span>Out</span><span>Net</span></div><div id="rows"></div></div>
     <div class="ui-card ui-stack"><div class="ui-label">Settle up (players who left early already settled with David)</div><div id="settle"></div></div>
   </section>
 
@@ -134,31 +142,35 @@ function spin() {
 
 // ---- ledger ----
 let L = { rows: [] };
+const OPEN = new Set();  // expanded rows survive the re-render after each edit
+function toggle(id) { OPEN.has(id) ? OPEN.delete(id) : OPEN.add(id); ledger(); }
 async function ledger() {
   L = await api(`/admin/ledger/${encodeURIComponent($('night').value)}`);
   const inn = L.rows.reduce((s, r) => s + r.buyin, 0), out = L.rows.reduce((s, r) => s + (r.cashout ?? 0), 0);
   const open = L.rows.filter(r => r.cashout === null);
-  $('totals').innerHTML = [['Bought in', usd(inn)], ['Cashed out', usd(out)],
-    [open.length ? `On the table (${open.length} playing)` : 'Off by', usd(inn - out)]]
+  $('totals').innerHTML = [['In', usd(inn)], ['Out', usd(out)], [open.length ? `On table · ${open.length}` : 'Off by', usd(inn - out)]]
     .map(([l, v]) => `<div class="ui-stat" style="flex:1"><div class="ui-stat__label">${l}</div><div class="ui-stat__value">${v}</div></div>`).join('');
+  const have = new Set(L.rows.map(r => r.name)), missing = L.going.filter(n => !have.has(n));
+  $('add-going').hidden = !missing.length;
+  $('add-going').textContent = `Add ${missing.length} going at ${usd(amt())}`;
   $('rows').innerHTML = L.rows.map(r => {
-    const net = r.cashout === null ? '' : r.cashout - r.buyin;
-    return `<div class="row ui-stack">
-      <div class="ui-flex"><b>${esc(r.name)}</b><label class="ui-muted">in $<input class="ui-input num" type="number" inputmode="decimal" min="0" value="${r.buyin}"
-          onchange="edit(${r.id}, {add: (+this.value || 0) - ${r.buyin}})"></label>
-        ${net === '' ? '' : `<span class="ui-pill ${net >= 0 ? 'ui-pill--ok' : 'ui-pill--bad'}">${net >= 0 ? '+' : '−'}${usd(Math.abs(net))}</span>`}
-        <span class="ui-spacer"></span>
-        <button class="ui-btn ui-btn--sm" onclick="edit(${r.id}, {add: amt()})">+${usd(amt())}</button></div>
-      <div class="ui-flex"><input class="ui-input num" type="number" inputmode="decimal" placeholder="cash-out $" data-cash value="${r.cashout ?? ''}"
+    const net = r.cashout === null ? null : r.cashout - r.buyin;
+    return `<div class="row">
+      <div class="lrow"><button class="name" onclick="toggle(${r.id})">${esc(r.name)}${r.early ? ' <span class="ui-muted">· left</span>' : ''}</button>
+        <input class="ui-input" type="number" inputmode="decimal" min="0" value="${r.buyin}" onchange="edit(${r.id}, {add: (+this.value || 0) - ${r.buyin}})">
+        <button class="ui-btn ui-btn--sm" title="Rebuy ${usd(amt())}" onclick="edit(${r.id}, {add: amt()})">+</button>
+        <input class="ui-input" type="number" inputmode="decimal" min="0" placeholder="–" data-cash value="${r.cashout ?? ''}"
           onchange="edit(${r.id}, {cashout: this.value === '' ? null : +this.value})">
-        <label class="ui-muted"><input type="checkbox" ${r.early ? 'checked' : ''} onchange="edit(${r.id}, {early: this.checked})"> left early, settled with David</label>
-        <span class="ui-spacer"></span>
-        <button class="ui-btn ui-btn--ghost ui-btn--sm" onclick="confirm('Remove ${esc(r.name)}?') && edit(${r.id}, {delete: 1})">✕</button></div>
-      <details><summary class="ui-muted">Count chips</summary><div class="chips">${SET.map(c =>
-        `<input class="ui-input" type="number" inputmode="numeric" min="0" placeholder="${c.face}" title="${c.color}" oninput="count(this, ${r.id})">`).join('')}</div></details>
-      <input class="ui-input" placeholder="venmo / zelle" value="${esc(r.venmo)}" onchange="edit(${r.id}, {venmo: this.value})">
-    </div>`;
-  }).join('') || '<p class="ui-muted">No one yet. "Add everyone going" pulls the RSVP list.</p>';
+        <span class="net ${net === null ? 'ui-muted' : net >= 0 ? 'ok' : 'bad'}">${net === null ? '' : (net >= 0 ? '+' : '−') + usd(Math.abs(net))}</span></div>
+      <div class="extra ui-stack" ${OPEN.has(r.id) ? '' : 'hidden'}>
+        <div class="ui-label">Count chips → out</div><div class="chips">${SET.map(c =>
+          `<input class="ui-input" type="number" inputmode="numeric" min="0" placeholder="${c.face}" title="${c.color}" oninput="count(this, ${r.id})">`).join('')}</div>
+        <input class="ui-input" placeholder="venmo / zelle" value="${esc(r.venmo)}" onchange="edit(${r.id}, {venmo: this.value})">
+        <div class="ui-flex"><label class="ui-muted"><input type="checkbox" ${r.early ? 'checked' : ''} onchange="edit(${r.id}, {early: this.checked})"> left early, settled with David</label>
+          <span class="ui-spacer"></span>
+          <button class="ui-btn ui-btn--ghost ui-btn--sm" onclick="confirm('Remove ${esc(r.name)}?') && edit(${r.id}, {delete: 1})">Remove</button></div>
+      </div></div>`;
+  }).join('') || '<p class="ui-muted">No one yet.</p>';
   const venmo = Object.fromEntries(L.rows.map(r => [r.name, r.venmo]));
   $('settle').innerHTML = L.settle.map(([a, b, amt]) => `<div><b>${esc(a)}</b> pays <b>${esc(b)}</b> ${usd(amt)}
     ${venmo[b] ? `<span class="ui-muted">(${esc(venmo[b])})</span>` : ''}</div>`).join('')
