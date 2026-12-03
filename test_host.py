@@ -19,6 +19,7 @@ def test():
     # David is also a player: his own result and the bank merge into one payment.
     assert settle([r("E", 50, 0, 1), r("David", 50, 20), r("A", 50, 130)]) == [("David", "A", 80)]
     assert settle([r("A", 50, None)]) == []
+    assert settle([r("E", 50, 0, 1), r("David Jiang", 50, 20), r("A", 50, 130)]) == [("David Jiang", "A", 80)]
 
     assert c.get("/admin/games").status_code == 403
     g = c.get("/admin/games", headers=AK).json()
