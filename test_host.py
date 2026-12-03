@@ -45,6 +45,7 @@ def test():
     c.post(f"/admin/ledger/row/{a}", headers=AK, json={"cashout": 150, "venmo": "@a"})
     c.post(f"/admin/ledger/row/{b}", headers=AK, json={"cashout": 0})
     assert c.get("/admin/ledger/poker", headers=AK).json()["settle"] == [["B", "A", 100]]
+    assert c.get("/admin/ledger/poker", headers=AK).json()["phones"] == {}
     print("ok")
 
 
