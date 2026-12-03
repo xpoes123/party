@@ -136,7 +136,10 @@ def ledger(night: str, request: Request):
     with closing(party.db()) as conn:
         rows = [dict(r) for r in conn.execute("SELECT * FROM ledger WHERE night=? ORDER BY id", (night,))]
         going = [r["name"] for r in conn.execute("SELECT name FROM invites WHERE slug=? AND status='going' ORDER BY name", (night,))]
-    return {"rows": rows, "going": going, "settle": settle(rows)}
+        # ledger names come from the RSVP list, so name is the join key for the settle-up text
+        phones = {r["name"]: r["phone"] for r in conn.execute("SELECT name, phone FROM contacts")}
+        phones |= {r["name"]: r["phone"] for r in conn.execute("SELECT name, phone FROM invites WHERE slug=?", (night,))}
+    return {"rows": rows, "going": going, "settle": settle(rows), "phones": {r["name"]: phones[r["name"]] for r in rows if r["name"] in phones}}
 
 
 @router.post("/admin/ledger/{night}")

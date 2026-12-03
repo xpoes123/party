@@ -49,6 +49,7 @@
   .pay + .pay { border-top: 1px solid var(--line); }
   .pay .amt { color: var(--accent); font-weight: 600; font-variant-numeric: tabular-nums; }
   .pay .arrow { color: var(--muted); }
+  .texts { display: flex; flex-wrap: wrap; gap: var(--space-2); }
   .chips { display: grid; grid-template-columns: repeat(5, 1fr); gap: var(--space-1); }
   .chips input { text-align: center; }
   .num { width: 7em !important; }
@@ -96,7 +97,7 @@
       <div class="set"><label>Buy-in $<input id="amt" type="number" inputmode="decimal" min="0" onchange="setAmt()"></label>
         <label>Night <input id="night" value="poker" onchange="ledger()"></label></div>
     </div>
-    <div class="ui-card ui-stack"><div class="ui-h">Settle up</div><div id="settle"></div>
+    <div class="ui-card ui-stack"><div class="ui-h">Settle up</div><div id="settle"></div><div class="texts" id="texts"></div>
       <div class="ui-muted" style="font-size:var(--text-xs,.75rem)">Anyone who left early already settled with David.</div></div>
   </section>
 
@@ -204,6 +205,7 @@ async function ledger() {
         <div class="ui-label">Count chips → out</div><div class="chips">${SET.map(c =>
           `<input class="ui-input" type="number" inputmode="numeric" min="0" placeholder="${c.face}" title="${c.color}" oninput="count(this, ${r.id})">`).join('')}</div>
         <input class="ui-input" placeholder="venmo / zelle" value="${esc(r.venmo)}" onchange="edit(${r.id}, {venmo: this.value})">
+        ${smsLink(r, 'ui-btn ui-btn--sm')}
         <div class="ui-flex"><label class="ui-muted"><input type="checkbox" ${r.early ? 'checked' : ''} onchange="edit(${r.id}, {early: this.checked})"> left early, settled with David</label>
           <span class="ui-spacer"></span>
           <button class="ui-btn ui-btn--ghost ui-btn--sm" onclick="confirm('Remove ${esc(r.name)}?') && edit(${r.id}, {delete: 1})">Remove</button></div>
@@ -213,10 +215,32 @@ async function ledger() {
   $('settle').innerHTML = L.settle.map(([a, b, amt]) => `<div class="pay"><b>${esc(a)}</b><span class="arrow">→</span>
     <span><b>${esc(b)}</b>${venmo[b] ? ` <span class="ui-muted">${esc(venmo[b])}</span>` : ''}</span><span class="amt">${usd(amt)}</span></div>`).join('')
     || '<p class="ui-muted">Fill in cash-outs to see who pays whom.</p>';
+  $('texts').innerHTML = L.rows.map(r => smsLink(r, 'rebuy')).join('');
 }
 const amt = () => +$('amt').value || BUYIN;
 function setAmt() { try { localStorage.setItem('hostAmt', $('amt').value); } catch {} ledger(); }
 try { $('amt').value = localStorage.getItem('hostAmt') || BUYIN; } catch { $('amt').value = BUYIN; }
+// Opens Messages with the text drafted; David reviews and sends it himself.
+const isHost = r => r.name.split(/\s+/)[0] === 'David';
+function settleText(r) {
+  const net = r.cashout - r.buyin, host = L.rows.find(isHost), v = n => L.rows.find(x => x.name === n)?.venmo;
+  const pay = (who, amt) => `Venmo ${who.split(/\s+/)[0]} ${usd(amt)}${v(who) ? ` (${v(who)})` : ''}`;
+  let lines;
+  if (r.early) lines = [Math.abs(net) < .005 ? 'You broke even, nothing owed.' : net < 0 ? pay(host?.name || 'David', -net) : `I'll venmo you ${usd(net)}.`];
+  else lines = [...L.settle.filter(s => s[0] === r.name).map(s => pay(s[1], s[2])),
+                ...L.settle.filter(s => s[1] === r.name).map(s => `${s[0].split(/\s+/)[0]} will venmo you ${usd(s[2])}.`)];
+  if (!lines.length) lines = ['You broke even, nothing owed.'];
+  return `Poker night: in ${usd(r.buyin)}, out ${usd(r.cashout)} (${Math.abs(net) < .005 ? 'even' : (net > 0 ? '+' : '−') + usd(Math.abs(net))}).\n${lines.join('\n')}`;
+}
+function smsLink(r, cls) {
+  const phone = L.phones?.[r.name];
+  if (!phone || r.cashout === null || isHost(r)) return '';
+  // settle-up isn't final until everyone's out and the ledger balances
+  const off = L.rows.reduce((t, x) => t + x.buyin - (x.cashout ?? 0), 0);
+  if (!r.early && (L.rows.some(x => x.cashout === null) || Math.abs(off) > .005)) return '';
+  const sep = /iP(hone|ad|od)/.test(navigator.userAgent) ? '&' : '?';
+  return `<a class="${cls}" href="sms:${esc(phone)}${sep}body=${encodeURIComponent(settleText(r))}">Text ${esc(short(r.name))}</a>`;
+}
 async function edit(id, b) { await post(`/admin/ledger/row/${id}`, b); ledger(); }
 async function addPlayer() { await post(`/admin/ledger/${$('night').value}`, { names: [$('p-name').value], buyin: amt() }); $('p-name').value = ''; ledger(); }
 async function addGoing() { await post(`/admin/ledger/${$('night').value}`, { names: L.going, buyin: amt() }); ledger(); }
