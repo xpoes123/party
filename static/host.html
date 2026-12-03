@@ -19,6 +19,7 @@
   .chips { display: grid; grid-template-columns: repeat(5, 1fr); gap: var(--space-1); }
   .chips input { text-align: center; }
   .num { width: 7em !important; }
+  [hidden] { display: none !important; }  /* .ui-stack's display:flex beats the attribute otherwise */
 </style>
 </head>
 <body class="ui-page">
@@ -68,7 +69,10 @@ localStorage.setItem('partyKey', KEY);
 const H = { 'X-Admin-Key': KEY, 'Content-Type': 'application/json' };
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-const api = (p, o = {}) => fetch(p, { headers: H, ...o }).then(async r => r.ok ? r.json() : Promise.reject((await r.json()).detail));
+const api = (p, o = {}) => fetch(p, { headers: H, ...o }).then(async r => {
+  if (r.status === 403) { localStorage.removeItem('partyKey'); location.search = '?key=' + encodeURIComponent(prompt('Wrong admin key, try again') || ''); }
+  return r.ok ? r.json() : Promise.reject((await r.json()).detail);
+});
 const post = (p, b) => api(p, { method: 'POST', body: JSON.stringify(b) });
 const usd = n => '$' + (+n).toFixed(2).replace(/\.00$/, '');
 
