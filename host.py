@@ -59,6 +59,8 @@ def seed():
 def settle(rows: list[dict], host: str = "David") -> list[tuple[str, str, float]]:
     """Who pays whom at the end. Players who left early already settled with the host, so the host
     carries their balance. Greedy largest-debtor-to-largest-creditor: at most n-1 payments."""
+    # the host's own row may carry a full name ("David Jiang"); early balances must land on that row
+    host = next((r["name"] for r in rows if r["name"].split()[:1] == [host]), host)
     net: dict[str, float] = {}
     for r in rows:
         if r["cashout"] is None:

@@ -15,15 +15,40 @@
   .game textarea { font-size: var(--text-sm); field-sizing: content; min-height: 3em; }
   #pick-rules { white-space: pre-line; text-align: left; max-width: 34em; margin: var(--space-3) auto; }
   .game .ui-muted { font-size: var(--text-sm); }
-  .row { border-bottom: 1px solid var(--line); }
-  .lrow { display: grid; grid-template-columns: 1fr 4.4em 2.6em 4.6em 3.6em; gap: 6px; align-items: center; padding: 6px 0; }
-  .lrow input { width: 100%; padding: 6px; text-align: right; }
+  /* ledger */
+  .hero { text-align: center; padding: var(--space-5) var(--space-4) var(--space-4); }
+  .hero .big { font-family: var(--font-serif); font-size: 3rem; line-height: 1; color: var(--accent); font-variant-numeric: tabular-nums; margin: var(--space-2) 0; }
+  .hero .sub { display: flex; justify-content: center; gap: var(--space-5); color: var(--text-2); font-variant-numeric: tabular-nums; }
+  .hero .sub b { color: var(--text); font-weight: 600; }
+  .bar { height: 4px; border-radius: 2px; background: var(--line); overflow: hidden; margin-top: var(--space-3); }
+  .bar i { display: block; height: 100%; background: var(--accent); transition: width .3s; }
+  .tools { display: grid; grid-template-columns: 1fr auto; gap: var(--space-2); }
+  .tools .set { grid-column: 1 / -1; display: flex; gap: var(--space-4); color: var(--text-2); font-size: var(--text-sm); }
+  .tools .set input { all: unset; width: 5em; border-bottom: 1px dashed var(--line-2); color: var(--text); }
+  .list { padding: var(--space-1) var(--space-3); }
+  .row + .row { border-top: 1px solid var(--line); }
+  .lrow { display: grid; grid-template-columns: 2rem 1fr 3.9em auto 3.4em 3.6em; gap: var(--space-2); align-items: center; padding: var(--space-2) 0; }
+  .av { width: 2rem; height: 2rem; border-radius: 50%; display: grid; place-items: center; font-size: var(--text-xs, .75rem); font-weight: 600;
+        background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent); }
+  .lrow input { all: unset; box-sizing: border-box; width: 100%; padding: 4px 2px; text-align: right; font-variant-numeric: tabular-nums;
+                border-bottom: 1px solid transparent; }
+  .lrow input:hover, .lrow input:focus { border-bottom-color: var(--accent); }
+  .lrow input[data-cash] { border-bottom: 1px dashed var(--line-2); }
+  .lrow input[data-cash]:not(:placeholder-shown) { border-bottom-style: solid; border-bottom-color: transparent; }
   .lrow .name { all: unset; cursor: pointer; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .lrow .net { text-align: right; font-variant-numeric: tabular-nums; }
-  .lhead { font-size: var(--text-xs, .75rem); padding: 0; }
-  .lhead span:not(:first-child) { text-align: right; }
-  .extra { padding: 0 0 var(--space-3); }
-  .ok { color: var(--ok, var(--accent)); } .bad { color: var(--bad, #e06c75); }
+  .lrow .name small { display: block; font-weight: 400; color: var(--muted); font-size: var(--text-xs, .75rem); }
+  .rebuy { all: unset; cursor: pointer; font-size: var(--text-xs, .75rem); color: var(--accent); padding: 2px 6px;
+           border: 1px solid color-mix(in srgb, var(--accent) 40%, transparent); border-radius: var(--radius-pill); }
+  .rebuy:active { background: color-mix(in srgb, var(--accent) 20%, transparent); }
+  .net { text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }
+  .lhead { color: var(--muted); font-size: var(--text-xs, .75rem); letter-spacing: .06em; text-transform: uppercase; padding: var(--space-2) 0 0; }
+  .lhead span { text-align: right; }
+  .extra { padding: 0 0 var(--space-3) calc(2rem + var(--space-2)); }
+  .ok { color: var(--ok); } .bad { color: var(--bad); }
+  .pay { display: grid; grid-template-columns: auto auto 1fr auto; gap: var(--space-2); align-items: center; padding: var(--space-2) 0; }
+  .pay + .pay { border-top: 1px solid var(--line); }
+  .pay .amt { color: var(--accent); font-weight: 600; font-variant-numeric: tabular-nums; }
+  .pay .arrow { color: var(--muted); }
   .chips { display: grid; grid-template-columns: repeat(5, 1fr); gap: var(--space-1); }
   .chips input { text-align: center; }
   .num { width: 7em !important; }
@@ -59,13 +84,20 @@
   </section>
 
   <section id="ledger" class="ui-stack" hidden>
-    <div class="ui-flex"><label class="ui-muted">Night <input class="ui-input" id="night" style="width:7em" value="poker" onchange="ledger()"></label>
-      <label class="ui-muted">Buy-in $<input class="ui-input" id="amt" style="width:6em" type="number" inputmode="decimal" min="0" onchange="setAmt()"></label></div>
+    <div class="ui-card hero" id="totals"></div>
     <button class="ui-btn ui-btn--primary" id="add-going" onclick="addGoing()" hidden></button>
-    <div class="ui-flex"><input class="ui-input" id="p-name" placeholder="Add a player"><button class="ui-btn" onclick="addPlayer()">Add</button></div>
-    <div class="ui-flex" id="totals"></div>
-    <div><div class="lrow lhead ui-label"><span>Player · tap for more</span><span>In</span><span></span><span>Out</span><span>Net</span></div><div id="rows"></div></div>
-    <div class="ui-card ui-stack"><div class="ui-label">Settle up (players who left early already settled with David)</div><div id="settle"></div></div>
+    <div class="ui-card list">
+      <div class="lrow lhead"><span></span><span style="text-align:left">Player</span><span>In</span><span></span><span>Out</span><span>Net</span></div>
+      <div id="rows"></div>
+    </div>
+    <div class="tools">
+      <input class="ui-input" id="p-name" placeholder="Add a player" onkeydown="event.key === 'Enter' && addPlayer()">
+      <button class="ui-btn" onclick="addPlayer()">Add</button>
+      <div class="set"><label>Buy-in $<input id="amt" type="number" inputmode="decimal" min="0" onchange="setAmt()"></label>
+        <label>Night <input id="night" value="poker" onchange="ledger()"></label></div>
+    </div>
+    <div class="ui-card ui-stack"><div class="ui-h">Settle up</div><div id="settle"></div>
+      <div class="ui-muted" style="font-size:var(--text-xs,.75rem)">Anyone who left early already settled with David.</div></div>
   </section>
 
   <section id="chips" class="ui-stack" hidden>
@@ -85,7 +117,9 @@ const api = (p, o = {}) => fetch(p, { headers: H, ...o }).catch(rekey).then(asyn
   return r.ok ? r.json() : Promise.reject((await r.json()).detail);
 });
 const post = (p, b) => api(p, { method: 'POST', body: JSON.stringify(b) });
-const usd = n => '$' + (+n).toFixed(2).replace(/\.00$/, '');
+const usd = n => (n < 0 ? '−$' : '$') + Math.abs(+n).toLocaleString('en-US', { maximumFractionDigits: 2 });
+const short = n => { const [f, ...r] = n.trim().split(/\s+/); return r.length ? `${f} ${r.at(-1)[0]}.` : f; };
+const initials = n => n.split(/\s+/).map(w => w[0]).join('').slice(0, 2).toUpperCase();
 
 // ponytail: the Slowplay 300 set, assuming 50/150/50/25/25 per color. Recount and edit `n` if it's off.
 // $1/$1 blinds: a chip is worth its face value in dollars.
@@ -148,20 +182,24 @@ async function ledger() {
   L = await api(`/admin/ledger/${encodeURIComponent($('night').value)}`);
   const inn = L.rows.reduce((s, r) => s + r.buyin, 0), out = L.rows.reduce((s, r) => s + (r.cashout ?? 0), 0);
   const open = L.rows.filter(r => r.cashout === null);
-  $('totals').innerHTML = [['In', usd(inn)], ['Out', usd(out)], [open.length ? `On table · ${open.length}` : 'Off by', usd(inn - out)]]
-    .map(([l, v]) => `<div class="ui-stat" style="flex:1"><div class="ui-stat__label">${l}</div><div class="ui-stat__value">${v}</div></div>`).join('');
+  const done = L.rows.length && !open.length;
+  $('totals').innerHTML = `<div class="ui-label">${done ? (Math.abs(inn - out) < .005 ? 'Balanced' : 'Off by') : `On the table · ${open.length} playing`}</div>
+    <div class="big">${usd(inn - out)}</div>
+    <div class="sub"><span>In <b>${usd(inn)}</b></span><span>Out <b>${usd(out)}</b></span></div>
+    <div class="bar"><i style="width:${inn ? Math.min(100, out / inn * 100) : 0}%"></i></div>`;
   const have = new Set(L.rows.map(r => r.name)), missing = L.going.filter(n => !have.has(n));
   $('add-going').hidden = !missing.length;
   $('add-going').textContent = `Add ${missing.length} going at ${usd(amt())}`;
   $('rows').innerHTML = L.rows.map(r => {
     const net = r.cashout === null ? null : r.cashout - r.buyin;
     return `<div class="row">
-      <div class="lrow"><button class="name" onclick="toggle(${r.id})">${esc(r.name)}${r.early ? ' <span class="ui-muted">· left</span>' : ''}</button>
+      <div class="lrow"><span class="av">${esc(initials(r.name))}</span>
+        <button class="name" onclick="toggle(${r.id})">${esc(short(r.name))}${r.early || r.venmo ? `<small>${[r.early && 'left early', r.venmo].filter(Boolean).map(esc).join(' · ')}</small>` : ''}</button>
         <input class="ui-input" type="number" inputmode="decimal" min="0" value="${r.buyin}" onchange="edit(${r.id}, {add: (+this.value || 0) - ${r.buyin}})">
-        <button class="ui-btn ui-btn--sm" title="Rebuy ${usd(amt())}" onclick="edit(${r.id}, {add: amt()})">+</button>
-        <input class="ui-input" type="number" inputmode="decimal" min="0" placeholder="–" data-cash value="${r.cashout ?? ''}"
+        <button class="rebuy" title="Rebuy" onclick="edit(${r.id}, {add: amt()})">+${amt()}</button>
+        <input class="ui-input" type="number" inputmode="decimal" min="0" placeholder="out" data-cash value="${r.cashout ?? ''}"
           onchange="edit(${r.id}, {cashout: this.value === '' ? null : +this.value})">
-        <span class="net ${net === null ? 'ui-muted' : net >= 0 ? 'ok' : 'bad'}">${net === null ? '' : (net >= 0 ? '+' : '−') + usd(Math.abs(net))}</span></div>
+        <span class="net ${net === null ? '' : net >= 0 ? 'ok' : 'bad'}">${net === null ? '' : Math.abs(net) < .005 ? '<span class="ui-muted">even</span>' : (net > 0 ? '+' : '−') + usd(Math.abs(net))}</span></div>
       <div class="extra ui-stack" ${OPEN.has(r.id) ? '' : 'hidden'}>
         <div class="ui-label">Count chips → out</div><div class="chips">${SET.map(c =>
           `<input class="ui-input" type="number" inputmode="numeric" min="0" placeholder="${c.face}" title="${c.color}" oninput="count(this, ${r.id})">`).join('')}</div>
@@ -172,8 +210,8 @@ async function ledger() {
       </div></div>`;
   }).join('') || '<p class="ui-muted">No one yet.</p>';
   const venmo = Object.fromEntries(L.rows.map(r => [r.name, r.venmo]));
-  $('settle').innerHTML = L.settle.map(([a, b, amt]) => `<div><b>${esc(a)}</b> pays <b>${esc(b)}</b> ${usd(amt)}
-    ${venmo[b] ? `<span class="ui-muted">(${esc(venmo[b])})</span>` : ''}</div>`).join('')
+  $('settle').innerHTML = L.settle.map(([a, b, amt]) => `<div class="pay"><b>${esc(a)}</b><span class="arrow">→</span>
+    <span><b>${esc(b)}</b>${venmo[b] ? ` <span class="ui-muted">${esc(venmo[b])}</span>` : ''}</span><span class="amt">${usd(amt)}</span></div>`).join('')
     || '<p class="ui-muted">Fill in cash-outs to see who pays whom.</p>';
 }
 const amt = () => +$('amt').value || BUYIN;
