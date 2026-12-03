@@ -69,8 +69,10 @@ localStorage.setItem('partyKey', KEY);
 const H = { 'X-Admin-Key': KEY, 'Content-Type': 'application/json' };
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-const api = (p, o = {}) => fetch(p, { headers: H, ...o }).then(async r => {
-  if (r.status === 403) { localStorage.removeItem('partyKey'); location.search = '?key=' + encodeURIComponent(prompt('Wrong admin key, try again') || ''); }
+const rekey = () => { localStorage.removeItem('partyKey'); location.search = '?key=' + encodeURIComponent(prompt('Wrong admin key, try again') || ''); };
+// a non-ASCII key (e.g. a pasted '…') makes fetch throw before sending, so treat that like a 403
+const api = (p, o = {}) => fetch(p, { headers: H, ...o }).catch(rekey).then(async r => {
+  if (r.status === 403) rekey();
   return r.ok ? r.json() : Promise.reject((await r.json()).detail);
 });
 const post = (p, b) => api(p, { method: 'POST', body: JSON.stringify(b) });
