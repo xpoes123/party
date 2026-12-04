@@ -116,11 +116,25 @@
     <div class="ui-card ui-stack">
       <div class="ui-label">Pot limit · max raise</div>
       <div class="calc">
-        <label>In the middle<small>everything, incl. bets this street</small><input id="pl-mid" type="number" inputmode="decimal" min="0" oninput="pot()"></label>
-        <label>Bet you face<small>the biggest bet; 0 if you're first</small><input id="pl-bet" type="number" inputmode="decimal" min="0" oninput="pot()"></label>
-        <label>You already put in<small>this street, incl. your blind</small><input id="pl-in" type="number" inputmode="decimal" min="0" oninput="pot()"></label>
+        <label>Pot<small>what the dealer announced at the end of the last street</small><input id="pl-pot" type="number" inputmode="decimal" min="0" oninput="pot()"></label>
+        <label>Bet<small>the biggest bet out; blank if nobody's bet</small><input id="pl-bet" type="number" inputmode="decimal" min="0" oninput="pot()"></label>
+        <label>Callers<small>people who called that bet</small>
+          <span class="ui-flex"><button class="ui-btn ui-btn--sm" onclick="step(-1)">−</button><b id="pl-callers">0</b><button class="ui-btn ui-btn--sm" onclick="step(1)">+</button></span></label>
+        <label>You have in<small>this street, incl. your blind</small><input id="pl-in" type="number" inputmode="decimal" min="0" oninput="pot()"></label>
       </div>
       <div id="pl-out" class="out"></div>
+      <button class="ui-btn ui-btn--ghost ui-btn--sm" onclick="clearPot()">New street</button>
+    </div>
+    <div class="ui-card ui-stack">
+      <div class="ui-label">Preflop pot raise · $1/$1</div>
+      <table class="ui-table"><tbody>
+        <tr><td>First in</td><td><b>$4</b></td></tr>
+        <tr><td>First in after limpers</td><td><b>$4 + $1</b> per limper</td></tr>
+        <tr><td>Re-raise an open to X</td><td><b>3X + $2</b>, plus X per caller</td></tr>
+        <tr><td>You're the big blind</td><td>same, <b>minus $1</b></td></tr>
+        <tr><td>You're the small blind</td><td>same, <b>minus $1</b></td></tr>
+      </tbody></table>
+      <p class="ui-muted">After the flop: 3× the bet + the pot + one more bet per caller.</p>
     </div>
     <div class="ui-card ui-stack">
       <div class="ui-label">Split pot</div>
@@ -294,8 +308,11 @@ function split(amount, ways) {
   const each = Math.floor(amount / ways), odd = amount - each * ways;
   return { each, odd };
 }
+function step(d) { $('pl-callers').textContent = Math.max(0, +$('pl-callers').textContent + d); pot(); }
+function clearPot() { $('pl-bet').value = $('pl-in').value = ''; $('pl-callers').textContent = 0; $('pl-pot').focus(); pot(); }
 function pot() {
-  const n = id => +$(id).value || 0, mid = n('pl-mid'), bet = n('pl-bet'), mine = n('pl-in');
+  const n = id => +$(id).value || 0, bet = n('pl-bet'), mine = n('pl-in');
+  const mid = n('pl-pot') + bet * (1 + +$('pl-callers').textContent) + mine;  // everything in the middle and in front of players
   const r = potRaise(mid, bet, mine);
   $('pl-out').innerHTML = !mid ? '<p class="ui-muted" style="grid-column:1/-1">Fill in the pot.</p>' : bet
     ? [['Call', r.call], ['Pot raise to', r.to], ['Half-pot raise to', r.half]].map(([l, v]) => `<div><span class="ui-muted">${l}</span><b>${usd(v)}</b></div>`).join('')
