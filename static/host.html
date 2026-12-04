@@ -55,6 +55,16 @@
   .out div { padding: var(--space-2); border-radius: var(--radius-sm); background: var(--surface-2); }
   .out b { display: block; font-family: var(--font-serif); font-size: 1.8rem; color: var(--accent); font-variant-numeric: tabular-nums; }
   .out .ui-muted { font-size: var(--text-xs, .75rem); }
+  .sp-row { display: grid; grid-template-columns: 1fr 5em auto auto; gap: var(--space-2); align-items: center; }
+  .sp-row input[type=number], .sp-row input[list] { width: 100%; box-sizing: border-box; }
+  .potbox { border: 1px solid var(--line); border-radius: var(--radius); padding: var(--space-3); }
+  .potbox h4 { margin: 0 0 var(--space-2); display: flex; justify-content: space-between; }
+  .part { display: flex; flex-wrap: wrap; gap: var(--space-1); align-items: center; margin-top: var(--space-2); }
+  .part .lbl { width: 100%; color: var(--text-2); font-size: var(--text-sm); }
+  .pick { all: unset; cursor: pointer; padding: 4px 10px; border-radius: var(--radius-pill); border: 1px solid var(--line-2); color: var(--text-2); }
+  .pick.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+  .payout { display: flex; justify-content: space-between; padding: var(--space-1) 0; font-size: var(--text-lg); }
+  .payout b { color: var(--accent); font-variant-numeric: tabular-nums; }
   .pay { display: grid; grid-template-columns: auto auto 1fr auto; gap: var(--space-2); align-items: center; padding: var(--space-2) 0; }
   .pay + .pay { border-top: 1px solid var(--line); }
   .pay .amt { color: var(--accent); font-weight: 600; font-variant-numeric: tabular-nums; }
@@ -137,13 +147,15 @@
       <p class="ui-muted">After the flop: 3× the bet + the pot + one more bet per caller.</p>
     </div>
     <div class="ui-card ui-stack">
-      <div class="ui-label">Split pot</div>
-      <div class="calc">
-        <label>Pot<input id="sp-pot" type="number" inputmode="decimal" min="0" oninput="pot()"></label>
-        <label>Split into<small>halves for hi-lo / 2 boards, thirds for OFC</small>
-          <select id="sp-parts" onchange="pot()"><option value="1">Whole pot</option><option value="2">Halves</option><option value="3">Thirds</option></select></label>
-      </div>
-      <div id="sp-out"></div>
+      <div class="ui-label">Who wins what · side pots + splits</div>
+      <p class="ui-muted" style="font-size:var(--text-sm)">List players from the button's left. Amount = everything they put in this hand.</p>
+      <div id="sp-players" class="ui-stack" style="--gap:var(--space-2)"></div>
+      <datalist id="sp-names"></datalist>
+      <div class="ui-flex"><button class="ui-btn ui-btn--sm" onclick="spAdd()">+ Player</button>
+        <label class="ui-muted">Each pot is <select id="sp-parts" class="ui-input" style="width:auto;padding:4px" onchange="spCalc()">
+          <option value="1">one pot</option><option value="2">halves (hi-lo, 2 boards)</option><option value="3">thirds (3 boards, OFC)</option></select></label>
+        <span class="ui-spacer"></span><button class="ui-btn ui-btn--ghost ui-btn--sm" onclick="spReset()">New hand</button></div>
+      <div id="sp-pots" class="ui-stack"></div>
     </div>
   </section>
 
@@ -183,7 +195,7 @@ function tab(t) {
   document.querySelectorAll('.ui-tab').forEach(e => e.setAttribute('aria-selected', e.dataset.t === t));
   ['wheel', 'ledger', 'pot', 'chips'].forEach(s => $(s).hidden = s !== t);
   localStorage.setItem('hostTab', t);
-  ({ wheel: games, ledger, pot, chips })[t]();
+  ({ wheel: games, ledger, pot: () => { pot(); spPlayers(); }, chips })[t]();
 }
 
 // ---- wheel ----
@@ -308,6 +320,61 @@ function split(amount, ways) {
   const each = Math.floor(amount / ways), odd = amount - each * ways;
   return { each, odd };
 }
+// Side pots: one pot per all-in level among players still in. Folded chips are dead money in whichever pots they reach.
+function sidePots(ps) {
+  const live = ps.filter(p => !p.fold && p.a > 0), levels = [...new Set(live.map(p => p.a))].sort((x, y) => x - y);
+  const pots = []; let prev = 0;
+  for (const L of levels) {
+    pots.push({ amt: ps.reduce((t, p) => t + Math.min(p.a, L) - Math.min(p.a, prev), 0), elig: live.filter(p => p.a >= L).map(p => p.i) });
+    prev = L;
+  }
+  const over = ps.reduce((t, p) => t + Math.max(p.a - prev, 0), 0);  // a folder who put in more than anyone still in
+  if (over && pots.length) pots[pots.length - 1].amt += over;
+  return pots;
+}
+// W[`${pot}-${part}`] = seat indexes that won that part. A part nobody won (e.g. no qualifying low) goes to the other parts.
+function payouts(pots, parts, W) {
+  const won = {}, give = (i, x) => won[i] = (won[i] || 0) + x;
+  let open = 0;
+  pots.forEach((pt, j) => {
+    if (pt.elig.length === 1) return give(pt.elig[0], pt.amt);  // uncalled: back to its owner
+    const ks = [...Array(parts).keys()].filter(k => (W[`${j}-${k}`] || []).some(i => pt.elig.includes(i)));
+    if (!ks.length) return open++;
+    const share = split(pt.amt, ks.length);
+    ks.forEach((k, n) => {
+      const ws = W[`${j}-${k}`].filter(i => pt.elig.includes(i)).sort((x, y) => x - y), cut = split(share.each + (n < share.odd ? 1 : 0), ws.length);
+      ws.forEach((i, m) => give(i, cut.each + (m < cut.odd ? 1 : 0)));
+    });
+  });
+  return { won, open };
+}
+let SP = [{ name: '', amt: '', fold: false }, { name: '', amt: '', fold: false }], SW = {};
+const spName = i => SP[i].name.trim() || `Seat ${i + 1}`;
+function spPlayers() {
+  $('sp-names').innerHTML = (L.rows || []).map(r => `<option value="${esc(r.name)}">`).join('');
+  $('sp-players').innerHTML = SP.map((p, i) => `<div class="sp-row">
+    <input class="ui-input" list="sp-names" placeholder="Seat ${i + 1}" value="${esc(p.name)}" oninput="SP[${i}].name=this.value; spCalc()">
+    <input class="ui-input" type="number" inputmode="numeric" min="0" placeholder="$ in" value="${p.amt}" oninput="SP[${i}].amt=this.value; spCalc()">
+    <label class="ui-muted"><input type="checkbox" ${p.fold ? 'checked' : ''} onchange="SP[${i}].fold=this.checked; spCalc()"> fold</label>
+    <button class="ui-btn ui-btn--ghost ui-btn--sm" onclick="SP.splice(${i}, 1); SW = {}; spPlayers()">✕</button></div>`).join('');
+  spCalc();
+}
+function spAdd() { SP.push({ name: '', amt: '', fold: false }); spPlayers(); }
+function spReset() { SP = SP.map(p => ({ ...p, amt: '', fold: false })); SW = {}; spPlayers(); }
+function spPick(key, i) { const w = SW[key] = SW[key] || []; w.includes(i) ? w.splice(w.indexOf(i), 1) : w.push(i); spCalc(); }
+function spCalc() {
+  const parts = +$('sp-parts').value, names = { 1: ['Winner'], 2: ['High (or board 1)', 'Low (or board 2)'], 3: ['Top / board 1', 'Middle / board 2', 'Bottom / board 3'] }[parts];
+  const pots = sidePots(SP.map((p, i) => ({ i, a: Math.max(0, Math.round(+p.amt || 0)), fold: p.fold })));
+  if (!pots.length) return $('sp-pots').innerHTML = '<p class="ui-muted">Enter what each player put in.</p>';
+  const { won, open } = payouts(pots, parts, SW);
+  $('sp-pots').innerHTML = pots.map((pt, j) => `<div class="potbox"><h4><span>${j ? `Side pot ${j}` : 'Main pot'}</span><b>${usd(pt.amt)}</b></h4>
+    ${pt.elig.length === 1 ? `<span class="ui-muted">Uncalled, goes back to ${esc(spName(pt.elig[0]))}</span>` : names.map((nm, k) => `<div class="part"><span class="lbl">${parts > 1 ? nm : 'Who won? Tap 2+ for a tie'}</span>${pt.elig.map(i =>
+      `<button class="pick ${(SW[`${j}-${k}`] || []).includes(i) ? 'on' : ''}" onclick="spPick('${j}-${k}', ${i})">${esc(spName(i))}</button>`).join('')}</div>`).join('')}
+  </div>`).join('') + `<div class="ui-card"><div class="ui-label">Pay out</div>${Object.entries(won).sort((a, b) => b[1] - a[1]).map(([i, x]) =>
+    `<div class="payout"><span>${esc(spName(+i))}</span><b>${usd(x)}</b></div>`).join('') || '<p class="ui-muted">Tap the winners.</p>'}
+    ${open ? `<p class="ui-muted">${open} pot${open > 1 ? 's' : ''} still need a winner.</p>` : ''}
+    ${parts > 1 ? '<p class="ui-muted">A part nobody wins (no qualifying low) goes to the other part. Odd dollars go to the high side, then the seat nearest the button\'s left.</p>' : ''}</div>`;
+}
 function step(d) { $('pl-callers').textContent = Math.max(0, +$('pl-callers').textContent + d); pot(); }
 function clearPot() { $('pl-bet').value = $('pl-in').value = ''; $('pl-callers').textContent = 0; $('pl-pot').focus(); pot(); }
 function pot() {
@@ -317,13 +384,6 @@ function pot() {
   $('pl-out').innerHTML = !mid ? '<p class="ui-muted" style="grid-column:1/-1">Fill in the pot.</p>' : bet
     ? [['Call', r.call], ['Pot raise to', r.to], ['Half-pot raise to', r.half]].map(([l, v]) => `<div><span class="ui-muted">${l}</span><b>${usd(v)}</b></div>`).join('')
     : [['Pot bet', mid], ['Half pot', Math.ceil(mid / 2)], ['Third', Math.ceil(mid / 3)]].map(([l, v]) => `<div><span class="ui-muted">${l}</span><b>${usd(v)}</b></div>`).join('');
-  const total = n('sp-pot'), parts = +$('sp-parts').value;
-  if (!total) return $('sp-out').innerHTML = '<p class="ui-muted">Fill in the pot.</p>';
-  const part = split(total, parts);
-  const rows = [1, 2, 3, 4].map(w => { const x = split(part.each, w); return `<tr><td>${w === 1 ? 'One winner' : `${w}-way tie`}</td><td>${usd(x.each)} each</td><td class="ui-muted">${x.odd ? `+${usd(x.odd)} odd` : ''}</td></tr>`; }).join('');
-  $('sp-out').innerHTML = `${parts > 1 ? `<p>Each ${parts === 2 ? 'half' : 'third'}: <b>${usd(part.each)}</b>${part.odd ? ` <span class="ui-muted">(+${usd(part.odd)} odd to the ${parts === 2 ? 'high' : 'bottom-row'} winner)</span>` : ''}</p>` : ''}
-    <table class="ui-table"><tbody>${rows}</tbody></table>
-    <p class="ui-muted">Odd dollars go to the winner(s) closest to the button's left.</p>`;
 }
 
 // ---- chips ----
