@@ -45,6 +45,16 @@
   .lhead span { text-align: right; }
   .extra { padding: 0 0 var(--space-3) calc(2rem + var(--space-2)); }
   .ok { color: var(--ok); } .bad { color: var(--bad); }
+  /* pot calculators */
+  .calc { display: grid; grid-template-columns: repeat(auto-fit, minmax(9em, 1fr)); gap: var(--space-3); }
+  .calc label { display: flex; flex-direction: column; gap: 2px; color: var(--text-2); font-size: var(--text-sm); }
+  .calc small { color: var(--muted); font-size: var(--text-xs, .75rem); min-height: 2.4em; }
+  .calc input, .calc select { font: inherit; font-size: var(--text-lg); color: var(--text); background: var(--surface-2);
+    border: 1px solid var(--line-2); border-radius: var(--radius-sm); padding: 6px 8px; }
+  .out { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--space-2); text-align: center; }
+  .out div { padding: var(--space-2); border-radius: var(--radius-sm); background: var(--surface-2); }
+  .out b { display: block; font-family: var(--font-serif); font-size: 1.8rem; color: var(--accent); font-variant-numeric: tabular-nums; }
+  .out .ui-muted { font-size: var(--text-xs, .75rem); }
   .pay { display: grid; grid-template-columns: auto auto 1fr auto; gap: var(--space-2); align-items: center; padding: var(--space-2) 0; }
   .pay + .pay { border-top: 1px solid var(--line); }
   .pay .amt { color: var(--accent); font-weight: 600; font-variant-numeric: tabular-nums; }
@@ -62,6 +72,7 @@
   <div class="ui-tabs" role="tablist">
     <div class="ui-tab" role="tab" data-t="wheel" onclick="tab('wheel')">Wheel</div>
     <div class="ui-tab" role="tab" data-t="ledger" onclick="tab('ledger')">Ledger</div>
+    <div class="ui-tab" role="tab" data-t="pot" onclick="tab('pot')">Pot</div>
     <div class="ui-tab" role="tab" data-t="chips" onclick="tab('chips')">Chips</div>
   </div>
 
@@ -101,6 +112,27 @@
       <div class="ui-muted" style="font-size:var(--text-xs,.75rem)">Anyone who left early already settled with David.</div></div>
   </section>
 
+  <section id="pot" class="ui-stack" hidden>
+    <div class="ui-card ui-stack">
+      <div class="ui-label">Pot limit · max raise</div>
+      <div class="calc">
+        <label>In the middle<small>everything, incl. bets this street</small><input id="pl-mid" type="number" inputmode="decimal" min="0" oninput="pot()"></label>
+        <label>Bet you face<small>the biggest bet; 0 if you're first</small><input id="pl-bet" type="number" inputmode="decimal" min="0" oninput="pot()"></label>
+        <label>You already put in<small>this street, incl. your blind</small><input id="pl-in" type="number" inputmode="decimal" min="0" oninput="pot()"></label>
+      </div>
+      <div id="pl-out" class="out"></div>
+    </div>
+    <div class="ui-card ui-stack">
+      <div class="ui-label">Split pot</div>
+      <div class="calc">
+        <label>Pot<input id="sp-pot" type="number" inputmode="decimal" min="0" oninput="pot()"></label>
+        <label>Split into<small>halves for hi-lo / 2 boards, thirds for OFC</small>
+          <select id="sp-parts" onchange="pot()"><option value="1">Whole pot</option><option value="2">Halves</option><option value="3">Thirds</option></select></label>
+      </div>
+      <div id="sp-out"></div>
+    </div>
+  </section>
+
   <section id="chips" class="ui-stack" hidden>
     <div class="ui-card ui-stack" id="chip-math"></div>
   </section>
@@ -135,9 +167,9 @@ const SET = [
 
 function tab(t) {
   document.querySelectorAll('.ui-tab').forEach(e => e.setAttribute('aria-selected', e.dataset.t === t));
-  ['wheel', 'ledger', 'chips'].forEach(s => $(s).hidden = s !== t);
+  ['wheel', 'ledger', 'pot', 'chips'].forEach(s => $(s).hidden = s !== t);
   localStorage.setItem('hostTab', t);
-  ({ wheel: games, ledger, chips })[t]();
+  ({ wheel: games, ledger, pot, chips })[t]();
 }
 
 // ---- wheel ----
@@ -249,6 +281,32 @@ function count(el, id) {
   const total = ins.reduce((s, x, i) => s + (+x.value || 0) * SET[i].usd, 0);
   const cash = el.closest('.row').querySelector('[data-cash]');
   cash.value = total; clearTimeout(count.t); count.t = setTimeout(() => cash.onchange(), 800);
+}
+
+// ---- pot ----
+// Pot limit: call first, then the max raise is the whole pot after that call.
+function potRaise(mid, bet, mine) {
+  const call = Math.max(bet - mine, 0), after = mid + call;
+  return { call, to: bet + after, half: bet + Math.ceil(after / 2) };
+}
+// Split in whole dollars ($1 is the smallest chip); odd dollars go to the winners nearest the button's left.
+function split(amount, ways) {
+  const each = Math.floor(amount / ways), odd = amount - each * ways;
+  return { each, odd };
+}
+function pot() {
+  const n = id => +$(id).value || 0, mid = n('pl-mid'), bet = n('pl-bet'), mine = n('pl-in');
+  const r = potRaise(mid, bet, mine);
+  $('pl-out').innerHTML = !mid ? '<p class="ui-muted" style="grid-column:1/-1">Fill in the pot.</p>' : bet
+    ? [['Call', r.call], ['Pot raise to', r.to], ['Half-pot raise to', r.half]].map(([l, v]) => `<div><span class="ui-muted">${l}</span><b>${usd(v)}</b></div>`).join('')
+    : [['Pot bet', mid], ['Half pot', Math.ceil(mid / 2)], ['Third', Math.ceil(mid / 3)]].map(([l, v]) => `<div><span class="ui-muted">${l}</span><b>${usd(v)}</b></div>`).join('');
+  const total = n('sp-pot'), parts = +$('sp-parts').value;
+  if (!total) return $('sp-out').innerHTML = '<p class="ui-muted">Fill in the pot.</p>';
+  const part = split(total, parts);
+  const rows = [1, 2, 3, 4].map(w => { const x = split(part.each, w); return `<tr><td>${w === 1 ? 'One winner' : `${w}-way tie`}</td><td>${usd(x.each)} each</td><td class="ui-muted">${x.odd ? `+${usd(x.odd)} odd` : ''}</td></tr>`; }).join('');
+  $('sp-out').innerHTML = `${parts > 1 ? `<p>Each ${parts === 2 ? 'half' : 'third'}: <b>${usd(part.each)}</b>${part.odd ? ` <span class="ui-muted">(+${usd(part.odd)} odd to the ${parts === 2 ? 'high' : 'bottom-row'} winner)</span>` : ''}</p>` : ''}
+    <table class="ui-table"><tbody>${rows}</tbody></table>
+    <p class="ui-muted">Odd dollars go to the winner(s) closest to the button's left.</p>`;
 }
 
 // ---- chips ----
