@@ -20,11 +20,11 @@ def test():
     assert settle([r("E", 50, 0, 1), r("David", 50, 20), r("A", 50, 130)]) == [("David", "A", 80)]
     assert settle([r("A", 50, None)]) == []
     assert settle([r("E", 50, 0, 1), r("David Jiang", 50, 20), r("A", 50, 130)]) == [("David Jiang", "A", 80)]
-    # B paid $100 cash to David and lost it all: B owes nothing, David pays A out of the cash.
+    # B settles with David in cash: B's loss is David's to pay out, B never Venmos anyone.
     rc = lambda n, b, co, cash: {**r(n, b, co), "cash": cash}
-    assert settle([rc("B", 100, 0, 100), rc("A", 100, 200, 0), rc("David", 100, 100, 0)]) == [("David", "A", 100)]
-    # B paid $100 cash, rebought another $100 on credit, cashed out 50: cash covers $100, B still owes A $50.
-    assert settle([rc("B", 200, 50, 100), rc("A", 100, 150, 0), rc("David", 100, 200, 0)]) == [("B", "A", 50)]
+    assert settle([rc("B", 100, 0, 1), rc("A", 100, 200, 0), rc("David", 100, 100, 0)]) == [("David", "A", 100)]
+    # A cash winner is paid by David; the Venmo loser pays David.
+    assert settle([rc("B", 100, 0, 0), rc("A", 100, 200, 1), rc("David", 100, 100, 0)]) == [("B", "David", 100)]
 
     assert c.get("/admin/games").status_code == 403
     g = c.get("/admin/games", headers=AK).json()
