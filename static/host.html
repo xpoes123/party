@@ -241,10 +241,10 @@ async function ledger() {
   L = await api(`/admin/ledger/${encodeURIComponent($('night').value)}`);
   const inn = L.rows.reduce((s, r) => s + r.buyin, 0), out = L.rows.reduce((s, r) => s + (r.cashout ?? 0), 0);
   const open = L.rows.filter(r => r.cashout === null);
-  const done = L.rows.length && !open.length;
+  const done = L.rows.length && !open.length, cash = L.rows.reduce((t, r) => t + (r.cash || 0), 0);
   $('totals').innerHTML = `<div class="ui-label">${done ? (Math.abs(inn - out) < .005 ? 'Balanced' : 'Off by') : `On the table · ${open.length} playing`}</div>
     <div class="big">${usd(inn - out)}</div>
-    <div class="sub"><span>In <b>${usd(inn)}</b></span><span>Out <b>${usd(out)}</b></span></div>
+    <div class="sub"><span>In <b>${usd(inn)}</b></span><span>Out <b>${usd(out)}</b></span>${cash ? `<span>Cash box <b>${usd(cash)}</b></span>` : ''}</div>
     <div class="bar"><i style="width:${inn ? Math.min(100, out / inn * 100) : 0}%"></i></div>`;
   const have = new Set(L.rows.map(r => r.name)), missing = L.going.filter(n => !have.has(n));
   $('add-going').hidden = !missing.length;
@@ -253,7 +253,7 @@ async function ledger() {
     const net = r.cashout === null ? null : r.cashout - r.buyin;
     return `<div class="row">
       <div class="lrow"><span class="av">${esc(initials(r.name))}</span>
-        <button class="name" onclick="toggle(${r.id})">${esc(short(r.name))}${r.early || r.venmo ? `<small>${[r.early && 'left early', r.venmo].filter(Boolean).map(esc).join(' · ')}</small>` : ''}</button>
+        <button class="name" onclick="toggle(${r.id})">${esc(short(r.name))}${r.early || r.venmo || r.cash ? `<small>${[r.early && 'left early', r.cash && `cash ${usd(r.cash)}`, r.venmo].filter(Boolean).map(esc).join(' · ')}</small>` : ''}</button>
         <input class="ui-input" type="number" inputmode="decimal" min="0" value="${r.buyin}" onchange="edit(${r.id}, {add: (+this.value || 0) - ${r.buyin}})">
         <button class="rebuy" title="Rebuy" onclick="edit(${r.id}, {add: amt()})">+${amt()}</button>
         <input class="ui-input" type="number" inputmode="decimal" min="0" placeholder="out" data-cash value="${r.cashout ?? ''}"
@@ -262,6 +262,8 @@ async function ledger() {
       <div class="extra ui-stack" ${OPEN.has(r.id) ? '' : 'hidden'}>
         <div class="ui-label">Count chips → out</div><div class="chips">${SET.map(c =>
           `<input class="ui-input" type="number" inputmode="numeric" min="0" placeholder="${c.face}" title="${c.color}" oninput="count(this, ${r.id})">`).join('')}</div>
+        <div class="ui-flex"><label class="ui-muted">Paid cash $<input class="ui-input" style="width:6em" type="number" inputmode="decimal" min="0" value="${r.cash || ''}" placeholder="0"
+            onchange="edit(${r.id}, {cash: +this.value || 0})"></label><span class="ui-muted" style="font-size:var(--text-xs,.75rem)">cash goes to David; settle-up counts it</span></div>
         <input class="ui-input" placeholder="venmo / zelle" value="${esc(r.venmo)}" onchange="edit(${r.id}, {venmo: this.value})">
         ${smsLink(r, 'ui-btn ui-btn--sm')}
         <div class="ui-flex"><label class="ui-muted"><input type="checkbox" ${r.early ? 'checked' : ''} onchange="edit(${r.id}, {early: this.checked})"> left early, settled with David</label>
@@ -284,10 +286,12 @@ function settleText(r) {
   const net = r.cashout - r.buyin, host = L.rows.find(isHost), v = n => L.rows.find(x => x.name === n)?.venmo;
   const pay = (who, amt) => `Venmo ${who.split(/\s+/)[0]} ${usd(amt)}${v(who) ? ` (${v(who)})` : ''}`;
   let lines;
-  if (r.early) lines = [Math.abs(net) < .005 ? 'You broke even, nothing owed.' : net < 0 ? pay(host?.name || 'David', -net) : `I'll venmo you ${usd(net)}.`];
+  const owed = net + (r.cash || 0);  // cash already handed to David counts as paid
+  if (r.early) lines = [Math.abs(owed) < .005 ? 'All square, nothing owed.' : owed < 0 ? pay(host?.name || 'David', -owed) : `I'll pay you ${usd(owed)}.`];
   else lines = [...L.settle.filter(s => s[0] === r.name).map(s => pay(s[1], s[2])),
                 ...L.settle.filter(s => s[1] === r.name).map(s => `${s[0].split(/\s+/)[0]} will venmo you ${usd(s[2])}.`)];
-  if (!lines.length) lines = ['You broke even, nothing owed.'];
+  if (!lines.length) lines = ['All square, nothing owed.'];
+  if (r.cash) lines.unshift(`You paid ${usd(r.cash)} in cash.`);
   return `Poker night: in ${usd(r.buyin)}, out ${usd(r.cashout)} (${Math.abs(net) < .005 ? 'even' : (net > 0 ? '+' : '−') + usd(Math.abs(net))}).\n${lines.join('\n')}`;
 }
 function smsLink(r, cls) {
