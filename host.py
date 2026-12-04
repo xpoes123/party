@@ -58,7 +58,8 @@ def seed():
 
 def settle(rows: list[dict], host: str = "David") -> list[tuple[str, str, float]]:
     """Who pays whom at the end. Players who left early already settled with the host, so the host
-    carries their balance. Greedy largest-debtor-to-largest-creditor: at most n-1 payments."""
+    carries their balance. Cash buy-ins were paid to the host, so that money is the host's to pay out.
+    Greedy largest-debtor-to-largest-creditor: at most n-1 payments."""
     # the host's own row may carry a full name ("David Jiang"); early balances must land on that row
     host = next((r["name"] for r in rows if r["name"].split()[:1] == [host]), host)
     net: dict[str, float] = {}
@@ -66,7 +67,9 @@ def settle(rows: list[dict], host: str = "David") -> list[tuple[str, str, float]
         if r["cashout"] is None:
             continue
         who = host if r["early"] else r["name"]
-        net[who] = net.get(who, 0) + r["cashout"] - r["buyin"]
+        cash = r.get("cash") or 0
+        net[who] = net.get(who, 0) + r["cashout"] - r["buyin"] + cash
+        net[host] = net.get(host, 0) - cash
     debt = sorted([[n, -v] for n, v in net.items() if v < -0.005], key=lambda x: -x[1])
     cred = sorted([[n, v] for n, v in net.items() if v > 0.005], key=lambda x: -x[1])
     out = []
@@ -156,7 +159,7 @@ async def ledger_add(night: str, request: Request):
 
 @router.post("/admin/ledger/row/{rid}")
 async def ledger_edit(rid: int, request: Request):
-    """Any of: add (buy-in delta), cashout (number or null), early (0/1), venmo, delete."""
+    """Any of: add (buy-in delta), cashout (number or null), early (0/1), cash (paid in cash), venmo, delete."""
     party.require_admin(request)
     b = await request.json()
     with closing(party.db()) as conn, conn:
@@ -168,6 +171,8 @@ async def ledger_edit(rid: int, request: Request):
             conn.execute("UPDATE ledger SET cashout=? WHERE id=?", (None if b["cashout"] is None else float(b["cashout"]), rid))
         if "early" in b:
             conn.execute("UPDATE ledger SET early=? WHERE id=?", (int(bool(b["early"])), rid))
+        if "cash" in b:
+            conn.execute("UPDATE ledger SET cash=max(?, 0) WHERE id=?", (float(b["cash"] or 0), rid))
         if "venmo" in b:
             conn.execute("UPDATE ledger SET venmo=? WHERE id=?", (str(b["venmo"]).strip()[:40], rid))
     return {"ok": True}
