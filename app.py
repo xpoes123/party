@@ -169,7 +169,7 @@ def init():
             conn.execute("ALTER TABLE games ADD COLUMN max_players INTEGER")
         if "even" not in [r["name"] for r in conn.execute("PRAGMA table_info(games)")]:  # team games need pairs
             conn.execute("ALTER TABLE games ADD COLUMN even INTEGER NOT NULL DEFAULT 0")
-        if "cash" not in [r["name"] for r in conn.execute("PRAGMA table_info(ledger)")]:  # buy-in paid to the host in cash
+        if "cash" not in [r["name"] for r in conn.execute("PRAGMA table_info(ledger)")]:  # 1 = settles with the host in cash at the end
             conn.execute("ALTER TABLE ledger ADD COLUMN cash REAL NOT NULL DEFAULT 0")
 
 
